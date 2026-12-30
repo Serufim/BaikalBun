@@ -31,7 +31,7 @@ export const BIOME_TO_TRACK = {
   baikal_coast: 'BAIKAL',
   olkhon: 'OLKHON',
   baikal_ice: 'ICE',
-  retrowave: 'KNIGHT',
+  retrowave: 'NEON',
   vaporwave: 'VAPOR',
 };
 
@@ -41,7 +41,7 @@ export const TRACK_SHORT_LABELS = {
   BAIKAL: 'БЙК',
   OLKHON: 'ОЛХ',
   ICE: 'ЛЁД',
-  KNIGHT: 'KITT',
+  NEON: 'NEON',
   VAPOR: 'VPR',
 };
 
@@ -673,86 +673,272 @@ function buildBaikalIceScore() {
   return { bpm: 126, delaySend: 0.32, bars: sb.build() };
 }
 
-// 6. RETROWAVE — Knight Rider Theme (F# Phrygian / F#m, 116 BPM, pulsing 16th bass + sharp sawlead!)
-function buildKnightRiderScore() {
+// 6. RETROWAVE — «NEON HIGHWAY» (original synthwave/outrun drive, A minor, 122 BPM, 40 bars!)
+// Composed for BAIKAL RUN: four-on-the-floor outrun drums, 16th pulse bass, soaring lead,
+// glassy arpeggios, lush string pads, brass stabs, breakdown build & full-throttle climax.
+function buildNeonDriveScore() {
   const sb = makeScoreBuilder();
 
-  // Iconic Stu Phillips pulsing 16th-note staccato synth bassline (F# - G - F# - E motif)
-  const addKnightBass = (b, rootMidi, shiftHi = false) => {
-    const pattern = shiftHi
-      ? [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 3, 0, 1, 0, 0, 0]
-      : [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, -2, 0];
+  const CH = {
+    Am: ch(['A3', 'C4', 'E4']),
+    F:  ch(['F3', 'A3', 'C4']),
+    C:  ch(['G3', 'C4', 'E4']),
+    G:  ch(['G3', 'B3', 'D4']),
+    Dm: ch(['D3', 'F3', 'A3']),
+    E7: ch(['E3', 'G#3', 'B3', 'D4']),
+  };
+
+  const addPad = (b, chord, vel = 0.22) => {
+    b.ev(0, 'strings', CH[chord], 3.85, vel, { pan: -0.28 });
+    b.ev(0, 'strings', CH[chord].map((m) => m + 12), 3.85, vel * 0.52, { pan: 0.28 });
+  };
+
+  const addArp = (b, chord, vel = 0.25) => {
+    const crd = CH[chord];
+    const tones = crd.length >= 4
+      ? crd.slice(0, 4).map((m) => m + 12)
+      : [crd[0] + 12, crd[1] + 12, crd[2] + 12, crd[0] + 24];
+    const seq = [0, 1, 2, 3, 1, 2, 3, 2, 0, 1, 2, 3, 2, 3, 2, 1];
     for (let s = 0; s < 16; s++) {
-      const semi = pattern[s];
-      b.ev(s * 0.25, 'synthbass', rootMidi + semi, 0.16, s % 4 === 0 ? 0.88 : 0.64);
+      const accent = s % 4 === 0 ? 1.15 : (s % 2 === 0 ? 1.0 : 0.8);
+      b.ev(s * 0.25, 'sawlead', tones[seq[s]], 0.18, vel * accent, { pan: s % 2 === 0 ? -0.38 : 0.38 });
     }
   };
 
-  const addKnightDrums = (b, fill = false, energy = 0.88) => {
-    b.drum(0, 'kick', 0.94 * energy);
-    b.drum(1, 'snare', 0.84 * energy);
-    b.drum(2, 'kick', 0.90 * energy);
-    b.drum(3, 'snare', 0.86 * energy);
-    for (let s = 0; s < 8; s++) {
-      b.drum(s * 0.5, s === 6 ? 'hho' : 'hhc', 0.30 * energy);
+  const addBass = (b, rootName, drive = true, velScale = 1) => {
+    const r = n(rootName);
+    const pat = drive
+      ? [0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 0, 12, 7, 12]
+      : [0, 0, 0, 12, 0, 0, 12, 0, 0, 0, 0, 12, 0, 7, 12, 7];
+    for (let s = 0; s < 16; s++) {
+      const vel = (s % 4 === 0 ? 0.86 : s % 4 === 2 ? 0.72 : 0.60) * velScale;
+      b.ev(s * 0.25, 'synthbass', r + pat[s], 0.16, vel);
+    }
+  };
+
+  const addOutrunDrums = (b, opts = {}) => {
+    const { energy = 0.92, four = true, snare = true, hats = true, ride = false, fill = false } = opts;
+    b.drum(0, 'kick', 0.95 * energy);
+    if (four) {
+      b.drum(1, 'kick', 0.86 * energy);
+      b.drum(2, 'kick', 0.93 * energy);
+      b.drum(3, 'kick', 0.86 * energy);
+    } else {
+      b.drum(2.0, 'kick', 0.84 * energy);
+      b.drum(2.75, 'kick', 0.54 * energy);
+    }
+    if (snare) {
+      b.drum(1, 'snare', 0.86 * energy);
+      b.drum(1, 'clap', 0.32 * energy);
+      b.drum(3, 'snare', 0.90 * energy);
+      b.drum(3, 'clap', 0.34 * energy);
+    }
+    if (hats) {
+      for (let s = 0; s < 16; s++) {
+        const bt = s * 0.25;
+        if (s % 4 === 2) b.drum(bt, 'hho', 0.25 * energy);
+        else if (s % 2 === 0) b.drum(bt, 'hhc', 0.21 * energy);
+        else b.drum(bt, 'hhc', 0.12 * energy);
+      }
+    }
+    if (ride) {
+      for (let s = 0; s < 8; s++) b.drum(s * 0.5, 'ride', 0.15 * energy);
     }
     if (fill) {
-      b.drum(2.75, 'tomH', 0.78);
+      b.drum(2.5, 'snare', 0.70);
+      b.drum(2.75, 'snare', 0.78);
       b.drum(3.0, 'tomH', 0.82);
-      b.drum(3.25, 'tomM', 0.84);
-      b.drum(3.5, 'tomL', 0.88);
-      b.drum(3.75, 'tomL', 0.92);
+      b.drum(3.25, 'tomM', 0.86);
+      b.drum(3.5, 'tomL', 0.90);
+      b.drum(3.75, 'snare', 0.94);
     }
   };
 
-  // Intro (2 bars): pure menacing KITT pulse
-  sb.bar((b) => { addKnightBass(b, n('F#2')); addKnightDrums(b, false, 0.65); });
-  sb.bar((b) => { addKnightBass(b, n('F#2')); addKnightDrums(b, true, 0.78); });
-
-  // Main Theme A (8 bars): unmistakable F# - G - F# - E - F# - G - C# - D call & response!
-  const themeA = [
-    [n('F#2'), [[0, 'F#4', 0.22], [0.25, 'G4', 0.22], [0.5, 'F#4', 0.4], [1.0, 'C#5', 0.75], [2.0, 'F#4', 0.22], [2.25, 'G4', 0.22], [2.5, 'F#4', 0.4], [3.0, 'B4', 0.75]]],
-    [n('G2'),  [[0, 'G4', 0.22], [0.25, 'A4', 0.22], [0.5, 'G4', 0.4], [1.0, 'D5', 0.75], [2.0, 'F#4', 0.22], [2.25, 'G4', 0.22], [2.5, 'F#4', 0.9], [3.5, 'E4', 0.42]]],
-    [n('F#2'), [[0, 'F#4', 0.22], [0.25, 'G4', 0.22], [0.5, 'F#4', 0.4], [1.0, 'C#5', 0.75], [2.0, 'F#4', 0.22], [2.25, 'G4', 0.22], [2.5, 'F#4', 0.4], [3.0, 'E5', 0.85]]],
-    [n('E2'),  [[0, 'E5', 0.9], [1.0, 'D5', 0.45], [1.5, 'C#5', 0.45], [2.0, 'B4', 0.9], [3.0, 'G4', 0.85]]],
-  ];
-  for (let rep = 0; rep < 2; rep++) {
-    themeA.forEach(([rootM, mel], idx) => {
-      sb.bar((b) => {
-        if (idx === 0) b.drum(0, 'crash', 0.62);
-        addKnightBass(b, rootM, rep === 1);
-        addKnightDrums(b, idx === 3, 0.92);
-        if (rep === 1) {
-          b.ev(0, 'brass', [rootM + 12, rootM + 19, rootM + 24], 1.2, 0.28);
-        }
-        mel.forEach(([bt, nt, dr]) => {
-          b.ev(bt, 'sawlead', n(nt), dr, 0.56);
-          if (rep === 1) b.ev(bt, 'brass', n(nt) - 12, dr * 0.9, 0.28);
-        });
-      });
+  const addLead = (b, mel, opts = {}) => {
+    const { vel = 0.56, double = false, brassCounter = false, bell = false, inst = 'sawlead' } = opts;
+    mel.forEach(([bt, nt, dr], i) => {
+      const m = n(nt);
+      b.ev(bt, inst, m, dr, vel, { pan: i % 2 === 0 ? -0.08 : 0.08 });
+      if (double) b.ev(bt, 'sawlead', m + 12, dr * 0.85, vel * 0.34, { pan: i % 2 === 0 ? 0.18 : -0.18 });
+      if (brassCounter) b.ev(bt, 'brass', m - 12, dr * 0.9, vel * 0.40, { pan: i % 2 === 0 ? 0.22 : -0.22 });
+      if (bell && i % 2 === 0) b.ev(bt + 0.25, 'iceBell', m + 12, dr * 1.2, 0.14, { pan: i % 2 === 0 ? 0.30 : -0.30 });
     });
-  }
+  };
 
-  // Heroic B-section (4 bars): high brass soar over relentless 16th bass
-  const secB = [
-    [n('D2'), [[0, 'A4', 1.4], [1.5, 'B4', 0.45], [2.0, 'C#5', 1.6]]],
-    [n('E2'), [[0, 'B4', 1.4], [1.5, 'C#5', 0.45], [2.0, 'D5', 1.6]]],
-    [n('F#2'), [[0, 'C#5', 0.9], [1.0, 'D5', 0.9], [2.0, 'E5', 0.9], [3.0, 'F#5', 0.9]]],
-    [n('F#2'), [[0, 'F#5', 1.8], [2.0, 'E5', 0.8], [3.0, 'C#5', 0.8]]],
+  const addStab = (b, chord, beat = 0, dur = 0.36, vel = 0.30) => {
+    const crd = CH[chord];
+    b.ev(beat, 'brassSection', crd.map((m) => m + 12), dur, vel, { pan: -0.24 });
+    b.ev(beat, 'brass', crd.map((m) => m + 24), dur * 0.8, vel * 0.52, { pan: 0.24 });
+  };
+
+  // ── Theme A: 8-bar main drive melody (Am – F – C – G | Am – F – G – E7)
+  const secA = [
+    { chord: 'Am', root: 'A2', mel: [[0, 'A4', 0.5], [0.5, 'C5', 0.5], [1, 'E5', 0.75], [1.75, 'D5', 0.25], [2, 'C5', 0.5], [2.5, 'E5', 1.25]] },
+    { chord: 'F',  root: 'F2', mel: [[0, 'F5', 0.5], [0.5, 'E5', 0.25], [0.75, 'C5', 0.75], [1.5, 'A4', 0.5], [2, 'C5', 0.5], [2.5, 'E5', 1.25]] },
+    { chord: 'C',  root: 'C2', mel: [[0, 'G5', 0.5], [0.5, 'E5', 0.5], [1, 'D5', 0.5], [1.5, 'E5', 0.75], [2, 'G5', 0.5], [2.5, 'C6', 1.0]] },
+    { chord: 'G',  root: 'G2', mel: [[0, 'B5', 0.75], [0.75, 'A5', 0.25], [1, 'G5', 0.5], [1.5, 'D5', 0.75], [2, 'E5', 0.5], [2.5, 'G5', 1.0]] },
+    { chord: 'Am', root: 'A2', mel: [[0, 'A5', 0.5], [0.5, 'C6', 0.5], [1, 'B5', 0.25], [1.25, 'A5', 0.75], [2, 'E5', 0.5], [2.5, 'G5', 0.5], [3, 'A5', 0.75]] },
+    { chord: 'F',  root: 'F2', mel: [[0, 'C6', 0.5], [0.5, 'A5', 0.5], [1, 'F5', 0.75], [1.75, 'G5', 0.25], [2, 'A5', 0.5], [2.5, 'C6', 1.0]] },
+    { chord: 'G',  root: 'G2', mel: [[0, 'B5', 0.5], [0.5, 'D6', 0.5], [1, 'C6', 0.25], [1.25, 'B5', 0.5], [1.75, 'A5', 0.25], [2, 'G5', 0.75], [3, 'B5', 0.75]] },
+    { chord: 'E7', root: 'E2', mel: [[0, 'E5', 0.5], [0.5, 'G#5', 0.5], [1, 'B5', 0.75], [1.75, 'A5', 0.25], [2, 'G#5', 0.5], [2.5, 'E5', 0.5], [3, 'B4', 0.85]] },
   ];
-  secB.forEach(([rootM, mel], idx) => {
+
+  // ── Theme B: 8-bar uplifting soar (F – G – Am – C | F – G – Dm – E7)
+  const secB = [
+    { chord: 'F',  root: 'F2', mel: [[0, 'F5', 0.75], [0.75, 'A5', 0.25], [1, 'C6', 0.75], [1.75, 'A5', 0.25], [2, 'F5', 0.5], [2.5, 'A5', 0.5], [3, 'C6', 0.75]] },
+    { chord: 'G',  root: 'G2', mel: [[0, 'G5', 0.75], [0.75, 'B5', 0.25], [1, 'D6', 0.75], [1.75, 'B5', 0.25], [2, 'G5', 0.5], [2.5, 'B5', 0.5], [3, 'D6', 0.75]] },
+    { chord: 'Am', root: 'A2', mel: [[0, 'E6', 0.5], [0.5, 'C6', 0.5], [1, 'A5', 0.5], [1.5, 'C6', 0.5], [2, 'E6', 0.75], [2.75, 'D6', 0.25], [3, 'C6', 0.75]] },
+    { chord: 'C',  root: 'C2', mel: [[0, 'G5', 0.5], [0.5, 'C6', 0.5], [1, 'E6', 0.75], [1.75, 'D6', 0.25], [2, 'C6', 0.5], [2.5, 'G5', 0.5], [3, 'E5', 0.95]] },
+    { chord: 'F',  root: 'F2', mel: [[0, 'A5', 0.75], [0.75, 'C6', 0.25], [1, 'F6', 0.75], [1.75, 'E6', 0.25], [2, 'C6', 0.5], [2.5, 'A5', 0.5], [3, 'C6', 0.75]] },
+    { chord: 'G',  root: 'G2', mel: [[0, 'B5', 0.75], [0.75, 'D6', 0.25], [1, 'G6', 0.75], [1.75, 'F6', 0.25], [2, 'D6', 0.5], [2.5, 'B5', 0.5], [3, 'D6', 0.75]] },
+    { chord: 'Dm', root: 'D2', mel: [[0, 'D5', 0.5], [0.5, 'F5', 0.5], [1, 'A5', 0.5], [1.5, 'D6', 0.75], [2, 'C6', 0.25], [2.25, 'A5', 0.5], [3, 'F5', 0.75]] },
+    { chord: 'E7', root: 'E2', mel: [[0, 'E5', 0.5], [0.5, 'G#5', 0.5], [1, 'B5', 0.5], [1.5, 'D6', 0.5], [2, 'E6', 1.0], [3, 'B5', 0.5], [3.5, 'G#5', 0.5]] },
+  ];
+
+  // ── Breakdown: floating pads, glassy arp & sparse bell-like melody
+  const secBreak = [
+    { chord: 'F',  root: 'F2', mel: [[0, 'C6', 0.75], [1, 'A5', 0.75], [2, 'F5', 0.75], [3, 'A5', 0.9]] },
+    { chord: 'G',  root: 'G2', mel: [[0, 'D6', 0.75], [1, 'B5', 0.75], [2, 'G5', 0.75], [3, 'B5', 0.9]] },
+    { chord: 'Am', root: 'A2', mel: [[0, 'E6', 0.75], [1, 'C6', 0.75], [2, 'A5', 0.75], [3, 'C6', 0.9]] },
+    { chord: 'E7', root: 'E2', mel: [[0, 'B5', 0.5], [0.5, 'G#5', 0.5], [1, 'E5', 0.5], [1.5, 'B4', 0.5], [2, 'E5', 0.5], [2.5, 'G#5', 0.5], [3, 'B5', 0.5], [3.5, 'D6', 0.5]] },
+  ];
+
+  // ── INTRO (4 bars): pulse bass + glassy arp climbing into the main theme
+  const intro = [
+    { chord: 'Am', root: 'A2' },
+    { chord: 'Am', root: 'A2' },
+    { chord: 'F',  root: 'F2' },
+    { chord: 'G',  root: 'G2' },
+  ];
+  intro.forEach(({ chord, root }, idx) => {
     sb.bar((b) => {
-      if (idx === 0) b.drum(0, 'crash', 0.64);
-      addKnightBass(b, rootM, true);
-      addKnightDrums(b, idx === 3, 0.98);
-      mel.forEach(([bt, nt, dr]) => {
-        b.ev(bt, 'brass', n(nt), dr, 0.56);
-        b.ev(bt, 'sawlead', n(nt) + 12, dr * 0.85, 0.22);
-      });
+      addPad(b, chord, idx < 2 ? 0.18 : 0.24);
+      addArp(b, chord, idx < 2 ? 0.20 : 0.24);
+      addBass(b, root, idx >= 2, idx < 2 ? 0.62 : 0.82);
+      if (idx === 0) {
+        b.drum(0, 'crash', 0.45);
+        b.drum(0, 'kick', 0.60);
+        b.drum(2, 'kick', 0.56);
+        b.drum(1, 'rim', 0.42);
+        b.drum(3, 'rim', 0.46);
+        for (let s = 0; s < 8; s++) b.drum(s * 0.5, s % 2 ? 'hho' : 'hhc', 0.18);
+      } else if (idx === 1) {
+        b.drum(0, 'kick', 0.72);
+        b.drum(1, 'kick', 0.56);
+        b.drum(2, 'kick', 0.70);
+        b.drum(3, 'kick', 0.56);
+        b.drum(1, 'snare', 0.56);
+        b.drum(3, 'snare', 0.62);
+        for (let s = 0; s < 16; s++) b.drum(s * 0.25, s % 4 === 2 ? 'hho' : 'hhc', s % 4 === 2 ? 0.22 : 0.15);
+      } else {
+        addOutrunDrums(b, { energy: idx === 2 ? 0.78 : 0.88, fill: idx === 3 });
+        if (idx === 2) addStab(b, chord, 0, 0.32, 0.24);
+      }
+      if (idx === 3) {
+        // accelerating snare pickup into Theme A
+        for (let s = 0; s < 8; s++) b.drum(2.0 + s * 0.25, 'snare', 0.42 + s * 0.07);
+      }
     });
   });
 
-  return { bpm: 116, delaySend: 0.26, bars: sb.build() };
+  // ── THEME A (8 bars): main outrun drive
+  secA.forEach(({ chord, root, mel }, idx) => {
+    sb.bar((b) => {
+      if (idx === 0) b.drum(0, 'crash', 0.66);
+      addPad(b, chord, 0.22);
+      addArp(b, chord, 0.25);
+      addBass(b, root, true, 0.94);
+      addOutrunDrums(b, { energy: 0.92, fill: idx === 3 || idx === 7 });
+      addLead(b, mel, { vel: 0.56, bell: idx === 4 });
+      if (idx === 0 || idx === 4) addStab(b, chord, 0, 0.40, 0.26);
+    });
+  });
+
+  // ── THEME B (8 bars): uplifting chorus with ride, octave lead & brass punches
+  secB.forEach(({ chord, root, mel }, idx) => {
+    sb.bar((b) => {
+      if (idx === 0) b.drum(0, 'crash', 0.72);
+      addPad(b, chord, 0.26);
+      addArp(b, chord, 0.27);
+      addBass(b, root, true, 1.0);
+      addOutrunDrums(b, { energy: 1.0, ride: true, fill: idx === 3 || idx === 7 });
+      addLead(b, mel, { vel: 0.60, double: true, bell: idx === 0 });
+      addStab(b, chord, 0, 0.34, 0.27);
+      if (idx % 2 === 1) addStab(b, chord, 2.5, 0.26, 0.22);
+    });
+  });
+
+  // ── BREAKDOWN (4 bars): pads/arp/bells, then snare roll builds back up
+  secBreak.forEach(({ chord, root, mel }, idx) => {
+    sb.bar((b) => {
+      if (idx === 0) b.drum(0, 'crash', 0.40);
+      addPad(b, chord, 0.29);
+      addArp(b, chord, 0.23);
+      addBass(b, root, false, idx === 3 ? 0.82 : 0.64);
+      addLead(b, mel, { vel: 0.44, inst: 'iceBell', bell: false });
+      if (idx === 0) {
+        b.drum(0, 'kick', 0.50);
+        b.drum(2, 'kick', 0.46);
+      } else if (idx === 1) {
+        b.drum(0, 'kick', 0.58);
+        b.drum(2, 'kick', 0.54);
+        for (let s = 0; s < 8; s++) b.drum(s * 0.5, s % 2 ? 'hho' : 'hhc', 0.14);
+      } else if (idx === 2) {
+        b.drum(0, 'kick', 0.68);
+        b.drum(1, 'kick', 0.56);
+        b.drum(2, 'kick', 0.66);
+        b.drum(3, 'kick', 0.56);
+        for (let s = 0; s < 16; s++) b.drum(s * 0.25, s % 4 === 2 ? 'hho' : 'hhc', s % 4 === 2 ? 0.20 : 0.14);
+      } else {
+        b.drum(0, 'kick', 0.80);
+        b.drum(1, 'kick', 0.76);
+        b.drum(2, 'kick', 0.82);
+        b.drum(3, 'kick', 0.84);
+        for (let s = 0; s < 16; s++) b.drum(s * 0.25, s % 4 === 2 ? 'hho' : 'hhc', 0.18);
+        for (let s = 0; s < 8; s++) b.drum(2.0 + s * 0.25, 'snare', 0.44 + s * 0.07);
+        b.drum(3.0, 'tomH', 0.68);
+        b.drum(3.25, 'tomM', 0.74);
+        b.drum(3.5, 'tomL', 0.80);
+        b.drum(3.75, 'snare', 0.92);
+      }
+    });
+  });
+
+  // ── THEME A2 (8 bars): main theme returns with octave lead, brass counter & full drums
+  secA.forEach(({ chord, root, mel }, idx) => {
+    sb.bar((b) => {
+      if (idx === 0) b.drum(0, 'crash', 0.76);
+      addPad(b, chord, 0.24);
+      addArp(b, chord, 0.27);
+      addBass(b, root, true, 1.0);
+      addOutrunDrums(b, { energy: 0.98, ride: idx >= 4, fill: idx === 3 || idx === 7 });
+      addLead(b, mel, { vel: 0.60, double: true, brassCounter: true, bell: idx === 4 });
+      addStab(b, chord, 0, 0.36, 0.28);
+    });
+  });
+
+  // ── CLIMAX (8 bars): Theme B reprise at full throttle with octave stacks & tom fills
+  secB.forEach(({ chord, root, mel }, idx) => {
+    sb.bar((b) => {
+      if (idx === 0 || idx === 4) b.drum(0, 'crash', 0.80);
+      addPad(b, chord, 0.27);
+      addArp(b, chord, 0.28);
+      addBass(b, root, true, 1.04);
+      addOutrunDrums(b, { energy: 1.04, ride: true, fill: idx === 3 || idx === 7 });
+      addLead(b, mel, { vel: 0.63, double: true, brassCounter: true, bell: idx === 0 });
+      addStab(b, chord, 0, 0.36, 0.27);
+      addStab(b, chord, 2.5, 0.28, 0.24);
+      if (idx === 7) {
+        for (let s = 0; s < 4; s++) b.drum(2.0 + s * 0.25, 'snare', 0.62 + s * 0.08);
+        b.drum(3.0, 'tomH', 0.78);
+        b.drum(3.25, 'tomM', 0.82);
+        b.drum(3.5, 'tomL', 0.88);
+        b.drum(3.75, 'snare', 0.96);
+      }
+    });
+  });
+
+  return { bpm: 122, delaySend: 0.26, bars: sb.build() };
 }
 
 // 7. VAPORWAVE — «ＭＡＣＩＮＴＯＳＨ ＢＡＩＫＡＬ １９９４» (78 BPM, detuned VHS tape-flutter city-pop!)
@@ -808,7 +994,7 @@ const SCORE_BUILDERS = {
   BAIKAL: buildBaikalCoastScore,
   OLKHON: buildOlkhonScore,
   ICE: buildBaikalIceScore,
-  KNIGHT: buildKnightRiderScore,
+  NEON: buildNeonDriveScore,
   VAPOR: buildVaporwaveScore,
 };
 
