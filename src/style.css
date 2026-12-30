@@ -1,0 +1,149 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #06030a;
+  color: #f4e6ff;
+  font-family: 'Courier New', Courier, monospace;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 50% 45%, #1c0b2e 0%, #0a0412 58%, #030106 100%);
+}
+
+#screen-shell {
+  position: relative;
+  width: min(100vw, 177.7778vh);
+  height: min(100vh, 56.25vw);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #040108;
+  box-shadow:
+    0 0 60px rgba(154, 62, 255, 0.25),
+    0 0 120px rgba(0, 224, 255, 0.08);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+#screen-shell.crt-off {
+  box-shadow: none;
+  border-radius: 0;
+}
+
+#crt-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  cursor: pointer;
+}
+
+#overlay-controls {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 5px;
+  z-index: 10;
+  opacity: 0.78;
+  transition: opacity 0.2s ease;
+}
+
+#overlay-controls:hover {
+  opacity: 1;
+}
+
+#overlay-controls button,
+#overlay-controls label {
+  background: rgba(18, 6, 34, 0.84);
+  color: #e6c8ff;
+  border: 1px solid rgba(186, 108, 255, 0.55);
+  border-radius: 3px;
+  padding: 4px 7px;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  text-shadow: 0 0 5px rgba(210, 120, 255, 0.65);
+}
+
+#overlay-controls button#btn-settings {
+  border-color: rgba(109, 242, 255, 0.6);
+  color: #c8f9ff;
+}
+
+#overlay-controls button#btn-settings.active {
+  background: rgba(24, 72, 98, 0.94);
+  border-color: #ffe066;
+  color: #ffe066;
+}
+
+#overlay-controls button:hover,
+#overlay-controls label:hover {
+  background: rgba(74, 22, 122, 0.92);
+  color: #ffffff;
+  border-color: #6df2ff;
+}
+
+#touch-controls {
+  display: none;
+  position: absolute;
+  inset: auto 12px 12px 12px;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 10;
+}
+
+#touch-controls .touch-left,
+#touch-controls .touch-right {
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+#touch-controls button {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  border: 2px solid rgba(190, 120, 255, 0.6);
+  background: rgba(20, 8, 36, 0.65);
+  color: #fff;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+#touch-controls button.touch-nitro {
+  font-size: 12px;
+  color: #6df2ff;
+  border-color: rgba(109, 242, 255, 0.7);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  #touch-controls {
+    display: flex;
+  }
+  #overlay-controls button,
+  #overlay-controls label {
+    font-size: 10px;
+    padding: 3px 5px;
+  }
+}

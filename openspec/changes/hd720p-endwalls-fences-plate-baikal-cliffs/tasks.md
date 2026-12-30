@@ -1,0 +1,13 @@
+# Tasks: hd720p-endwalls-fences-plate-baikal-cliffs
+
+- [x] Create OpenSpec change `hd720p-endwalls-fences-plate-baikal-cliffs` with proposal, design, delta specs, and validate with `openspec validate --all`
+- [x] Generate genuine Nano Banana end-wall PNGs sequentially (`endwall_izba_pixel.png`, `endwall_terem_pixel.png`, `endwall_stalinka_pixel.png`; stopped on HTTP 429 quota limit before Khrushchevka end-walls), convert with magenta flood-fill + despill + 4×4 Bayer, and inspect via `read_file`
+- [x] Remove `synthesizeEndwallFromFacade`, calibrate 1:1 building `width` in `src/engine/road.js`, upgrade `drawEndwallKhrush` to square `192×192`, wire real end-wall PNGs + Stalinka variants in `src/assets/sprites.js`, clip `_drawCityFence` arches (`lineCap = 'butt'`), and space out `TULUPOFF` (`96×22`)
+- [x] Raise internal resolution to `1280×720` in `src/config.js`, lock CRT scanlines/grille/bloom to virtual `640×360` in `src/engine/crt.js`, and scale renderer constants & sprite scale factors by `RES_SCALE` + store fractional `p.screen.yf` in `src/engine/renderer.js`
+- [x] Fix Irkutsk orange city fences: exact 3-segment runs in `src/engine/road.js`, `valid3DSide` allowing `y2 <= y1`, and smooth 3D perspective-projected vector rails/posts/arches in `src/engine/renderer.js`
+- [x] Wire facade-matched synthesized `endwall_*` assets (plus `buildStalinkaColorVariant`) in `src/assets/sprites.js`, and align integrated roofs + offscreen `source-atop` fog tinting in `_drawBuilding3D`
+- [x] Upgrade Honda CR-V III to lazy-cached `336×224` HD sprite with convex `rearZ(nx)` rounded rear curvature, tucked lower bumper/cladding corners, and 3D-projected curved `TULUPOFF` license plate in `src/assets/sprites.js`, adjust `_drawPlayerCar` scale in `src/engine/renderer.js`, and add `?steer=` debug param in `src/main.js`
+- [x] Add continuous `cliffLeftH1/H2` and `cliffRightH1/H2` pass in `src/engine/road.js` and rewrite `_drawCliffWall` in `src/engine/renderer.js` anchored solidly to screen edges
+- [x] Run `node --check`, `npm run build`, and `openspec validate --all`
+- [x] Lock unified 16-bit asset style pipeline (`scripts/convert_pixel_asset.py --ref-palette`, `scripts/asset-style-guide.md`), re-convert `endwall_izba/terem/stalinka` locked to facade palettes, tune subtle directional end-wall shade (`#161e2e` `0.09`) & warm fence palette, and upgrade `drawBirch`/`drawPine`/`drawLarch` to golden-hour pixel foliage
+- [x] Visually verify all updated scenes in headless browser (`?biome=irkutsk`, `?biome=bokhan&steer=3`, `?biome=baikal_coast`, `crt=off` & `crt=arcade`) with 0 console errors and 0 failed requests

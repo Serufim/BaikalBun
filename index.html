@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>BAIKAL RUN — Retro Arcade Racer</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="screen-shell">
+        <canvas id="crt-canvas" width="1280" height="720"></canvas>
+        <div id="overlay-controls">
+          <button id="btn-settings" type="button" title="Настройки (Settings)">⚙ SETTINGS</button>
+          <button id="btn-crt" type="button" title="Переключить CRT фильтр (C)">CRT: ARCADE</button>
+          <button id="btn-radio" type="button" title="Переключить радио (R)">RADIO: RETRO</button>
+          <button id="btn-mute" type="button" title="Звук (M)">SFX: ON</button>
+          <label id="btn-load-mp3" title="Загрузить свой MP3/OGG трек">
+            + MP3
+            <input id="input-mp3" type="file" accept="audio/*" hidden />
+          </label>
+          <button id="btn-pause" type="button" title="Пауза (Esc/P)">PAUSE</button>
+        </div>
+        <div id="touch-controls" aria-hidden="true">
+          <div class="touch-left">
+            <button data-key="left" type="button">◀</button>
+            <button data-key="right" type="button">▶</button>
+          </div>
+          <div class="touch-right">
+            <button data-key="drift" type="button" class="touch-drift">DRIFT</button>
+            <button data-key="nitro" type="button" class="touch-nitro">N2O</button>
+            <button data-key="brake" type="button">■</button>
+            <button data-key="up" type="button">▲</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
