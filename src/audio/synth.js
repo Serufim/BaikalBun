@@ -74,55 +74,69 @@ export class AudioEngine {
 
   async preloadMusic(onProgress) {
     const entries = Object.entries(RENDERED_TRACK_FILES);
+    const total = entries.length;
     let done = 0;
-    for (const [track, url] of entries) {
+
+    let decodeCtx = this.ctx || this._decodeCtx;
+    if (!decodeCtx) {
+      const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const AC = window.AudioContext || window.webkitAudioContext;
       try {
-        const fetchJob = (async () => {
+        if (OAC) decodeCtx = new OAC(2, 1, 44100);
+        else if (AC) decodeCtx = new AC();
+        this._decodeCtx = decodeCtx;
+      } catch {
+        decodeCtx = null;
+      }
+    }
+
+    // Preload compressed audio bytes in parallel (all tracks live in memory),
+    // but only decode the active track at boot: decoding all 7 MP3s upfront
+    // costs ~230 MB of PCM RAM and several seconds of main-thread work.
+    // Other tracks are decoded lazily on first switch (raw bytes are already cached).
+    const activeTrack = this._resolveTargetTrack() || 'IRKUTSK';
+    await Promise.all(
+      entries.map(async ([track, url]) => {
+        try {
           const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-          const abortT = setTimeout(() => { try { controller && controller.abort(); } catch {} }, 3200);
+          const abortT = setTimeout(() => { try { controller && controller.abort(); } catch {} }, 7000);
+          let res;
           try {
-            const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+            res = await fetch(url, controller ? { signal: controller.signal } : undefined);
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return await res.arrayBuffer();
           } finally {
             clearTimeout(abortT);
           }
-        })();
-        const ab = await Promise.race([
-          fetchJob,
-          new Promise((resolve) => setTimeout(() => resolve(null), 3500)),
-        ]);
-        if (!ab) throw new Error('music preload timeout');
-        let decodeCtx = this.ctx || this._decodeCtx;
-        if (!decodeCtx) {
-          const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (OAC) decodeCtx = new OAC(2, 1, 44100);
-          else if (AC) decodeCtx = new AC();
-          this._decodeCtx = decodeCtx;
-        }
-        let buffer = null;
-        if (decodeCtx) {
-          buffer = await Promise.race([
-            new Promise((resolve) => {
+          const ab = await res.arrayBuffer();
+          if (track === activeTrack && decodeCtx) {
+            const buffer = await new Promise((resolve) => {
+              let settled = false;
+              const finish = (val) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(t);
+                resolve(val);
+              };
+              const t = setTimeout(() => finish(null), 4500);
               try {
-                const maybe = decodeCtx.decodeAudioData(ab, resolve, () => resolve(null));
-                if (maybe && typeof maybe.then === 'function') maybe.then(resolve).catch(() => resolve(null));
+                const maybe = decodeCtx.decodeAudioData(ab.slice(0), (b) => finish(b), () => finish(null));
+                if (maybe && typeof maybe.then === 'function') maybe.then((b) => finish(b)).catch(() => finish(null));
               } catch {
-                resolve(null);
+                finish(null);
               }
-            }),
-            new Promise((resolve) => setTimeout(() => resolve(null), 3500)),
-          ]);
+            });
+            if (buffer) this.renderedBuffers.set(track, buffer);
+            else this.renderedRawBuffers.set(track, ab);
+          } else {
+            this.renderedRawBuffers.set(track, ab);
+          }
+        } catch {
+          // Keep live MIDI fallback for this track if preload fails
         }
-        if (buffer) this.renderedBuffers.set(track, buffer);
-        else this.renderedRawBuffers.set(track, ab);
-      } catch {
-        // Keep live MIDI fallback for this track if preload fails
-      }
-      done++;
-      if (onProgress) onProgress(done, entries.length, track);
-    }
+        done++;
+        if (onProgress) onProgress(done, total, track);
+      })
+    );
   }
 
   unlock() {
