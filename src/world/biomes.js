@@ -56,6 +56,15 @@ export const SPRITE_HITBOXES = {
   serge_pole_red:    { collidable: true, radius: 0.08 },
   serge_pole_green:  { collidable: true, radius: 0.08 },
   serge_pole_yellow: { collidable: true, radius: 0.08 },
+  retro_billboard:   { collidable: true, radius: 0.22 },
+  ice_tent_flag:     { collidable: false, radius: 0 },
+  olkhon_pine_wall_0: { collidable: false, radius: 0 },
+  olkhon_pine_wall_1: { collidable: false, radius: 0 },
+  olkhon_pine_wall_2: { collidable: false, radius: 0 },
+  olkhon_pine_wall_3: { collidable: false, radius: 0 },
+  ice_sculpture_babr:   { collidable: true, radius: 0.22 },
+  ice_sculpture_nerpa:  { collidable: true, radius: 0.22 },
+  ice_sculpture_shaman: { collidable: true, radius: 0.22 },
   cow_butt_0:  { collidable: true, radius: 0.18 },
   cow_butt_1:  { collidable: true, radius: 0.18 },
   cow_butt_2:  { collidable: true, radius: 0.18 },
@@ -114,9 +123,9 @@ export const SPRITE_HITBOXES = {
 export const BIOMES = {
   irkutsk: {
     id: 'irkutsk',
-    name: 'IRKUTSK CITY',
-    shortName: 'IRKUTSK',
-    subtitle: 'ANGARA EMBANKMENT • 38 REG',
+    name: 'ИРКУТСК',
+    shortName: 'ИРКУТСК',
+    subtitle: 'НАБЕРЕЖНАЯ АНГАРЫ • 38 РЕГ',
     sky: ['#1f3b73', '#5280b8', '#f2b880'],
     horizonType: 'city',
     waterSide: 'none',
@@ -177,9 +186,9 @@ export const BIOMES = {
 
   serpentine: {
     id: 'serpentine',
-    name: 'KULTUK SERPENTINE',
-    shortName: 'SERPENTINE',
-    subtitle: 'MOUNTAIN PASS • HAIRPIN DROP',
+    name: 'КУЛТУКСКИЙ СЕРПАНТИН',
+    shortName: 'СЕРПАНТИН',
+    subtitle: 'ГОРНЫЙ ПЕРЕВАЛ • КРУТЫЕ ВИРАЖИ',
     sky: ['#162645', '#3e5e87', '#c29e88'],
     horizonType: 'mountains',
     waterSide: 'none',
@@ -190,11 +199,9 @@ export const BIOMES = {
     guardrail: 'right',
     forestWall: true,
     tunnels: [
-      { atRatio: 0.14, length: 48, style: 'concrete', name: 'КУЛТУКСКИЙ ТОННЕЛЬ' },
-      { atRatio: 0.32, length: 50, style: 'stone', name: 'СЛЮДЯНСКИЙ ТОННЕЛЬ' },
-      { atRatio: 0.50, length: 54, style: 'concrete', name: 'ГОРНАЯ ГАЛЕРЕЯ' },
-      { atRatio: 0.68, length: 52, style: 'stone', name: 'ТОННЕЛЬ ХАМАР-ДАБАН' },
-      { atRatio: 0.85, length: 48, style: 'concrete', name: 'ПЕРЕВАЛЬНЫЙ ТОННЕЛЬ' },
+      { atRatio: 0.14, length: 260, style: 'concrete', name: 'КУЛТУКСКИЙ ТОННЕЛЬ' },
+      { atRatio: 0.42, length: 320, style: 'stone', name: 'СЛЮДЯНСКИЙ ТОННЕЛЬ' },
+      { atRatio: 0.72, length: 380, style: 'concrete', name: 'ТОННЕЛЬ ХАМАР-ДАБАН' },
     ],
     fogColor: '#9f9696',
     colors: {
@@ -216,9 +223,9 @@ export const BIOMES = {
 
   olkhon: {
     id: 'olkhon',
-    name: 'OLKHON STEPPE',
-    shortName: 'OLKHON',
-    subtitle: 'PESCHANAYA BAY • STILT PINES',
+    name: 'ОЛЬХОН',
+    shortName: 'ОЛЬХОН',
+    subtitle: 'ХУЖИР • СТЕПИ И ШАМАНКА',
     sky: ['#1658a6', '#469ad4', '#f2d99b'],
     horizonType: 'steppe',
     waterSide: 'none',
@@ -248,9 +255,9 @@ export const BIOMES = {
 
   baikal_coast: {
     id: 'baikal_coast',
-    name: 'BAIKAL COAST',
-    shortName: 'COAST',
-    subtitle: 'LISTVYANKA • KHAMAR-DABAN SHORE',
+    name: 'БЕРЕГ БАЙКАЛА',
+    shortName: 'БАЙКАЛ',
+    subtitle: 'ЛИСТВЯНКА • ГАЛЕРЕИ КБЖД',
     sky: ['#0f448a', '#2e88c7', '#9edef2'],
     horizonType: 'baikal',
     waterSide: 'right',
@@ -261,9 +268,9 @@ export const BIOMES = {
     guardrail: 'right',
     forestWall: false,
     tunnels: [
-      { atRatio: 0.62, length: 52, style: 'kbzd', windowRight: true, name: 'ГАЛЕРЕЯ КБЖД №1' },
-      { atRatio: 0.75, length: 50, style: 'kbzd', windowRight: true, name: 'ПОРТОВАЯ ГАЛЕРЕЯ' },
-      { atRatio: 0.88, length: 54, style: 'kbzd', windowRight: true, name: 'КБЖД • УТЁС БАРАНУС' },
+      { atRatio: 0.61, length: 240, style: 'kbzd', windowRight: true, name: 'ГАЛЕРЕЯ КБЖД №1' },
+      { atRatio: 0.74, length: 320, style: 'kbzd', windowRight: true, name: 'ПОРТОВАЯ ГАЛЕРЕЯ' },
+      { atRatio: 0.88, length: 460, style: 'kbzd', windowRight: true, name: 'КБЖД • УТЁС БАРАНУС' },
     ],
     fogColor: '#87c5de',
     colors: {
@@ -285,9 +292,9 @@ export const BIOMES = {
 
   baikal_ice: {
     id: 'baikal_ice',
-    name: 'BAIKAL ICE',
-    shortName: 'BAIKAL ICE',
-    subtitle: 'FROZEN CROSSING • LOW GRIP',
+    name: 'ЛЁД БАЙКАЛА',
+    shortName: 'ЛЁД БАЙКАЛА',
+    subtitle: 'ЛЕДОВАЯ ПЕРЕПРАВА • ГОЛОЛЁД',
     sky: ['#10254a', '#2e6194', '#a8ddf5'],
     horizonType: 'ice',
     waterSide: 'none',
@@ -329,8 +336,8 @@ export const BIOMES = {
     guardrail: 'none',
     forestWall: false,
     tunnels: [
-      { atRatio: 0.33, length: 48, style: 'neon', name: 'CYBER GRID TUNNEL' },
-      { atRatio: 0.70, length: 50, style: 'neon', name: 'SYNTHWAVE PORTAL' },
+      { atRatio: 0.32, length: 280, style: 'neon', name: 'CYBER GRID TUNNEL' },
+      { atRatio: 0.72, length: 440, style: 'neon', name: 'SYNTHWAVE PORTAL' },
     ],
     fogColor: '#66146b',
     colors: {

@@ -72,6 +72,27 @@ const CAR_VISUAL_SPECS = {
     emblem: 'N',
     taillightStyle: 'teana',
   },
+  skoda_yeti_5l: {
+    bodyHex: '#1e4b85',
+    bodyDark: '#13315c',
+    bodyLight: '#3b78c4',
+    trimHex: '#23262e',
+    glassHex: '#1a2736',
+    width: 1.80,
+    length: 4.22,
+    lowerH: 0.74,
+    groundClear: 0.24,
+    cabinH: 0.72,
+    cabinLen: 2.94,
+    cabinZ: 0.44,
+    hoodZ: -1.36,
+    isSuv: true,
+    spoiler: false,
+    badgeLeft: 'YETI',
+    badgeRight: '4x4',
+    emblem: 'S',
+    taillightStyle: 'tall',
+  },
 };
 
 function makePixelTexture(canvas) {

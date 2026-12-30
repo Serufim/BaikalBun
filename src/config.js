@@ -56,4 +56,4 @@ export const MAX_TRAFFIC_BASE = Math.floor(STAGE_LENGTH / TRAFFIC_SEGMENTS_PER_C
 export const CRT_MODES = ['ARCADE', 'SOFT', 'OFF'];
 
 // Radio modes (AUTO follows the active biome's custom MIDI arrangement!)
-export const RADIO_MODES = ['AUTO', 'IRKUTSK', 'BOKHAN', 'BAIKAL', 'OLKHON', 'ICE', 'KNIGHT', 'VAPOR', 'CUSTOM', 'OFF'];
+export const RADIO_MODES = ['AUTO', 'IRKUTSK', 'BOKHAN', 'BAIKAL', 'OLKHON', 'ICE', 'CUSTOM', 'OFF'];

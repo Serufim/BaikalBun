@@ -74,6 +74,213 @@ function applyDarkOutline(canvas, outlineColor = [27, 18, 28], alphaThresh = 180
 // Nissan Teana J32 3.5 V6 (Brilliant Silver, panoramic black roof, DEPUTAT plate)
 // Procedural fallback used while/if Nano Banana sprites are unavailable (HTTP 503).
 // ------------------------------------------------------------
+export function drawSkodaYeti5L(steerIndex = 0, braking = false, wheelPhase = 0, pitchIndex = 0, plateText = 'K.Bear') {
+  // Storm Blue Metallic 1st-gen Skoda Yeti (5L) — boxy SUV hatch, black C/D pillars, roof rails,
+  // vertical red-white taillights, chunky black bumper w/ silver ribbed skid plate, K.Bear plate!
+  const S = 2;
+  const { canvas, ctx, w, h } = mkCanvas(168 * S, 112 * S);
+  const absS = Math.abs(steerIndex);
+  const s = steerIndex >= 0 ? 1 : -1;
+  const yaw = steerIndex * 0.115; // subtle steering turn perspective
+  const cx = w * 0.5;
+  const bot = h - 9 * S;
+  const vibY = (wheelPhase ? -1 : 0) * S;
+  const pitchShift = Math.max(-2, Math.min(2, pitchIndex)) * 2.2 * S;
+
+  const C_HI = '#3f84d4';
+  const C_MID = '#225699';
+  const C_DARK = '#153969';
+  const C_SPEC = '#7fb7f2';
+  const C_CLAD = '#23262e';
+  const C_CLAD_HI = '#3b404c';
+  const C_SKID = '#cfd6e0';
+  const C_SKID_SH = '#8a93a3';
+  const C_GLASS = '#141e2b';
+  const C_PILLAR = '#151820';
+
+  const shiftX = (xOff) => cx + xOff * S + yaw * 14 * S;
+  const sideW = absS * 7.5 * S; // revealed side flank when turning!
+
+  // Soft ground contact shadow
+  ell(ctx, cx, bot + 1.5 * S, (60 + absS * 4) * S, 7.5 * S, 'rgba(12, 10, 22, 0.52)');
+
+  // Rear tires (wide planted SUV stance)
+  for (const tx of [-43, 43]) {
+    const wx = cx + tx * S - yaw * 6 * S;
+    rct(ctx, wx - 11 * S, bot - 21 * S, 22 * S, 22 * S, '#121318');
+    rct(ctx, wx - 9 * S, bot - 19 * S, 18 * S, 4 * S, '#2b2e38');
+    if (wheelPhase) {
+      rct(ctx, wx - 8 * S, bot - 12 * S, 16 * S, 2 * S, '#1f2129');
+    }
+  }
+
+  // Revealed side flank + alloy wheel when steering left/right
+  if (absS >= 1) {
+    const fx0 = s > 0 ? cx + 48 * S : cx - 48 * S;
+    const fx1 = fx0 + s * sideW;
+    // Lower painted flank
+    ply(ctx, [
+      [fx0, bot - 14 * S + vibY],
+      [fx1, bot - 15 * S + vibY],
+      [fx1, bot - 50 * S + vibY + pitchShift],
+      [fx0, bot - 52 * S + vibY + pitchShift],
+    ], C_DARK);
+    // Side black rubbing strip & cladding
+    ply(ctx, [
+      [fx0, bot - 14 * S + vibY],
+      [fx1, bot - 15 * S + vibY],
+      [fx1, bot - 26 * S + vibY],
+      [fx0, bot - 25 * S + vibY],
+    ], C_CLAD);
+    // Side window greenhouse
+    ply(ctx, [
+      [fx0, bot - 52 * S + vibY + pitchShift],
+      [fx1, bot - 50 * S + vibY + pitchShift],
+      [fx1 - s * 4 * S, bot - 72 * S + vibY + pitchShift],
+      [fx0, bot - 76 * S + vibY + pitchShift],
+    ], C_GLASS);
+    // Front visible alloy wheel hint
+    if (absS >= 2) {
+      const fwx = fx1 - s * 3 * S;
+      ell(ctx, fwx, bot - 10 * S, 4.5 * S + absS * S, 9 * S, '#15161c');
+      ell(ctx, fwx, bot - 10 * S, 2.5 * S + absS * 0.5 * S, 5.5 * S, '#bcc4d1');
+    }
+  }
+
+  // Main boxy upright rear SUV body
+  const bL = cx - 52 * S;
+  const bR = cx + 52 * S;
+  const bodyTop = bot - 78 * S + vibY + pitchShift;
+  const beltY = bot - 52 * S + vibY;
+  const bumperY = bot - 27 * S + vibY;
+
+  // Roof deck & hill-crest pitch reveal
+  const roofH = Math.max(4 * S, (5 + Math.max(0, pitchIndex) * 4.5) * S);
+  ply(ctx, [
+    [cx - 42 * S, bodyTop],
+    [cx + 42 * S, bodyTop],
+    [cx + 38 * S, bodyTop - roofH],
+    [cx - 38 * S, bodyTop - roofH],
+  ], C_SPEC);
+  // Black longitudinal roof rails (signature Yeti silhouette!)
+  for (const rx of [-36, 36]) {
+    rct(ctx, cx + rx * S - 2.6 * S, bodyTop - roofH - 4.5 * S, 5.2 * S, 5.8 * S, C_PILLAR);
+    rct(ctx, cx + rx * S - 1.5 * S, bodyTop - roofH - 4.5 * S, 3 * S, 1.5 * S, '#5c6472');
+  }
+  // Tiny roof shark-fin/stub antenna
+  rct(ctx, cx - 1 * S, bodyTop - roofH - 8 * S, 2 * S, 5 * S, '#151820');
+
+  // Upper rear cabin (signature wrap-around gloss-black C/D pillars!)
+  ply(ctx, [
+    [bL + 4 * S, beltY],
+    [bR - 4 * S, beltY],
+    [cx + 42 * S, bodyTop],
+    [cx - 42 * S, bodyTop],
+  ], C_PILLAR);
+  // Painted roof spoiler lip + high-mount brake light
+  rct(ctx, cx - 40 * S, bodyTop, 80 * S, 5 * S, C_MID);
+  rct(ctx, cx - 16 * S, bodyTop + 1.5 * S, 32 * S, 2.4 * S, braking ? '#ff4444' : '#851818');
+
+  // Large rectangular rear windshield
+  ply(ctx, [
+    [cx - 34 * S, beltY - 2 * S],
+    [cx + 34 * S, beltY - 2 * S],
+    [cx + 31 * S, bodyTop + 6 * S],
+    [cx - 31 * S, bodyTop + 6 * S],
+  ], C_GLASS);
+  // Subtle glass reflection + interior headrests
+  ply(ctx, [
+    [cx - 26 * S, bodyTop + 7 * S],
+    [cx - 10 * S, bodyTop + 7 * S],
+    [cx - 18 * S, beltY - 3 * S],
+    [cx - 29 * S, beltY - 3 * S],
+  ], '#3a5373');
+  rct(ctx, cx - 22 * S, beltY - 12 * S, 10 * S, 7 * S, '#0d1118');
+  rct(ctx, cx + 12 * S, beltY - 12 * S, 10 * S, 7 * S, '#0d1118');
+  // Rear wiper arm
+  ln(ctx, cx - 2 * S, beltY - 3 * S, cx + 19 * S, beltY - 6 * S, '#0c0e14', 2.2 * S);
+
+  // Lower Storm Blue tailgate
+  ply(ctx, [
+    [bL, bumperY],
+    [bR, bumperY],
+    [bR - 3 * S, beltY],
+    [bL + 3 * S, beltY],
+  ], C_MID);
+  // Metallic horizontal crease & highlight
+  rct(ctx, bL + 5 * S, beltY + 1 * S, 94 * S, 4 * S, C_HI);
+  rct(ctx, bL + 3 * S, bumperY - 5 * S, 98 * S, 5 * S, C_DARK);
+
+  // Signature tall vertical red-and-clear Yeti taillights!
+  const tlRed = braking ? '#ff3a3a' : '#cc1e1e';
+  for (const dir of [-1, 1]) {
+    const lx = dir < 0 ? bL + 2 * S : bR - 14 * S;
+    rct(ctx, lx, beltY - 1 * S, 12 * S, 24 * S, tlRed);
+    rct(ctx, lx + 2.5 * S, beltY + 6 * S, 7 * S, 8 * S, braking ? '#ffe0e0' : '#edf2fa');
+    if (braking) {
+      ell(ctx, lx + 6 * S, beltY + 10 * S, 14 * S, 16 * S, 'rgba(255,48,48,0.42)');
+    }
+  }
+
+  // Round chrome Skoda emblem centered under glass
+  ell(ctx, cx, beltY + 8 * S, 5.2 * S, 5.0 * S, '#dce4f0');
+  ell(ctx, cx, beltY + 8 * S, 3.6 * S, 3.5 * S, '#1f2833');
+  ell(ctx, cx, beltY + 8 * S, 2.2 * S, 2.0 * S, '#2f9c54');
+
+  // Tiny chrome Yeti & 4x4 badges on tailgate right
+  ctx.font = `bold ${4.0 * S}px monospace`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#dce4f0';
+  ctx.fillText('Yeti', cx + 33 * S, beltY + 10 * S);
+  ctx.fillStyle = '#ff6b6b';
+  ctx.fillText('4x4', cx + 33 * S, beltY + 15.5 * S);
+
+  // Crisp un-mirrored white license plate: K.Bear
+  const plW = 30 * S, plH = 8.4 * S;
+  const plX = shiftX(0) - plW * 0.5;
+  const plY = beltY + 14.5 * S;
+  rct(ctx, plX - 1.5, plY - 1.5, plW + 3, plH + 3, '#14171f');
+  rct(ctx, plX, plY, plW, plH, '#f6f8fc');
+  ctx.font = `bold ${5.6 * S}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#111520';
+  ctx.fillText(plateText || 'K.Bear', shiftX(0), plY + plH * 0.5 + 0.5);
+
+  // Chunky matte-black SUV lower bumper cladding
+  ply(ctx, [
+    [bL - 2 * S, bot - 8 * S + vibY],
+    [bR + 2 * S, bot - 8 * S + vibY],
+    [bR, bumperY],
+    [bL, bumperY],
+  ], C_CLAD);
+  rct(ctx, bL + 2 * S, bumperY + 1 * S, 100 * S, 3 * S, C_CLAD_HI);
+  // Rear corner red bumper reflectors
+  rct(ctx, bL + 4 * S, bot - 13 * S + vibY, 12 * S, 3 * S, '#b82121');
+  rct(ctx, bR - 16 * S, bot - 13 * S + vibY, 12 * S, 3 * S, '#b82121');
+
+  // Signature ribbed silver lower skid-plate diffuser!
+  ply(ctx, [
+    [cx - 32 * S, bot - 7 * S + vibY],
+    [cx + 32 * S, bot - 7 * S + vibY],
+    [cx + 28 * S, bot - 14 * S + vibY],
+    [cx - 28 * S, bot - 14 * S + vibY],
+  ], C_SKID);
+  for (let rx = -22; rx <= 22; rx += 9) {
+    rct(ctx, cx + rx * S - 1.5 * S, bot - 12 * S + vibY, 3 * S, 5 * S, C_SKID_SH);
+  }
+
+  // Left-side exhaust tip (matches real Skoda Yeti 5L photo!)
+  const exX = cx - 22 * S;
+  const exY = bot - 5.5 * S + vibY;
+  ell(ctx, exX, exY, 4.4 * S, 2.8 * S, '#566070');
+  ell(ctx, exX, exY + 0.3 * S, 2.4 * S, 1.7 * S, '#0e1017');
+
+  applyDarkOutline(canvas, [27, 18, 28], 185);
+  return { canvas, w, h, exhaustPos: { x: exX, y: exY } };
+}
+
 export function drawNissanTeanaJ32(steerIndex = 0, braking = false, wheelPhase = 0, pitchIndex = 0, plateText = 'DEPUTAT') {
   const S = 2; // 336x224 HD matching CR-V / Camry canvas
   const { canvas, ctx, w, h } = mkCanvas(168 * S, 112 * S);
@@ -1059,6 +1266,11 @@ export function registerExtraSprites(atlas) {
   atlas.endwall_dugan_wall = drawPagodaWallFallback(96, 64, '#8f1f1a', '#631310', false);
   atlas.tex_yurt_wall = drawYurtWallFallback(56, 64);
   atlas.tex_yurt_door = drawYurtDoorFallback(56, 68);
+  atlas.facade_retro_tower = drawSynthFacadeFallback(144, 192, 'retro_tower');
+  atlas.facade_retro_arcade = drawSynthFacadeFallback(144, 192, 'retro_arcade');
+  atlas.facade_vapor_plaza = drawSynthFacadeFallback(144, 192, 'vapor_plaza');
+  atlas.facade_vapor_atrium = drawSynthFacadeFallback(144, 192, 'vapor_atrium');
+  atlas.retro_billboard = drawRetroBillboardFallback();
   atlas.banner_pozy = drawBannerBillboard('ПОЗЫ', '#c92a2a', '#ffe066', '#fff7d6');
   atlas.banner_chebureki = drawBannerBillboard('ЧЕБУРЕКИ', '#0d56a6', '#ffd94a', '#ffffff');
   atlas.nerpa_rock = drawNerpaRock();
@@ -1169,6 +1381,58 @@ function drawYurtDoorFallback(w, h) {
   rct(ctx, 0, 0, w, Math.round(h * 0.16), '#2c5ba8');
   rct(ctx, Math.round(w * 0.16), Math.round(h * 0.16), Math.round(w * 0.68), Math.round(h * 0.84), '#b32820');
   rct(ctx, Math.round(w * 0.24), Math.round(h * 0.24), Math.round(w * 0.52), Math.round(h * 0.68), '#d99e30');
+  return { canvas, w, h, loaded: false };
+}
+
+function drawSynthFacadeFallback(w, h, kind) {
+  const { canvas, ctx } = mkCanvas(w, h);
+  if (kind === 'retro_tower') {
+    rct(ctx, 0, 0, w, h, '#140c2e');
+    for (let y = 12; y < h - 12; y += 16) {
+      for (let x = 10; x < w - 10; x += 18) {
+        rct(ctx, x, y, 12, 9, ((x + y) % 32 === 0) ? '#2df7ff' : '#ff2aa6');
+      }
+    }
+    rct(ctx, 0, 0, w, 4, '#2df7ff');
+  } else if (kind === 'retro_arcade') {
+    rct(ctx, 0, 0, w, h, '#2c1654');
+    rct(ctx, 0, 26, w, 5, '#ff47b6');
+    rct(ctx, 0, 88, w, 4, '#36f2ff');
+    for (let y = 38; y < h - 40; y += 22) {
+      for (let x = 14; x < w - 14; x += 26) rct(ctx, x, y, 16, 12, '#6ae9ff');
+    }
+    rct(ctx, 0, h - 30, w, 10, '#1ad1c2');
+  } else if (kind === 'vapor_plaza') {
+    rct(ctx, 0, 0, w, h, '#f2b8d8');
+    rct(ctx, 0, 0, w, 10, '#6cebe0');
+    for (let x = 0; x < w; x += 16) {
+      rct(ctx, x, 10, 8, 8, (x / 16) % 2 === 0 ? '#1b1426' : '#ffffff');
+    }
+    for (let y = 34; y < h - 24; y += 44) {
+      for (let x = 14; x < w - 14; x += 36) {
+        rct(ctx, x, y, 22, 34, '#64e2e8');
+      }
+    }
+  } else {
+    rct(ctx, 0, 0, w, h, '#e8e2ec');
+    for (let x = 12; x < w; x += 30) rct(ctx, x, 16, 10, h - 24, '#f7f4fc');
+    for (let x = 24; x < w - 12; x += 30) rct(ctx, x, 28, 12, h - 48, '#a0e0ec');
+    rct(ctx, 0, 0, w, 8, '#f0cb66');
+  }
+  return { canvas, w, h, loaded: false };
+}
+
+function drawRetroBillboardFallback() {
+  const { canvas, ctx, w, h } = mkCanvas(96, 86);
+  rct(ctx, 22, 54, 6, 32, '#2d2640');
+  rct(ctx, 68, 54, 6, 32, '#2d2640');
+  rct(ctx, 6, 6, 84, 52, '#ff2ea6');
+  rct(ctx, 10, 10, 76, 44, '#1b0836');
+  ell(ctx, 48, 30, 16, 16, '#ff9a3c');
+  rct(ctx, 10, 34, 76, 20, '#300b52');
+  ln(ctx, 10, 40, 86, 40, '#2af5ff', 1);
+  ln(ctx, 10, 48, 86, 48, '#2af5ff', 1);
+  applyDarkOutline(canvas, [20, 10, 32], 180);
   return { canvas, w, h, loaded: false };
 }
 

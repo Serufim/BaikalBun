@@ -97,6 +97,31 @@ export const CAR_PHYSICS_PROFILES = {
     upshiftRpm: 6250,
     downshiftRpm: 2250,
   },
+  skoda_yeti_5l: {
+    mass: 1545,
+    inertiaY: 2620,
+    wheelbase: 2.58,
+    lf: 1.18,
+    lr: 1.40,
+    track: 1.54,
+    cgHeight: 0.62,
+    defaultDrivetrain: 'AWD',
+    awdFrontSplit: 0.55, // Haldex 4x4 torque transfer
+    springRate: 29,
+    damperRate: 5.8,
+    antiRoll: 0.50,
+    wheelRadius: 0.348,
+    gearRatios: [3.46, 2.05, 1.38, 0.99, 0.77, 0.64],
+    reverseRatio: -3.14,
+    finalDrive: 4.12,
+    maxBrakeForce: 14000,
+    handbrakeForce: 10800,
+    dragArea: 0.92,
+    maxRpm: 6600,
+    idleRpm: 800,
+    upshiftRpm: 6150,
+    downshiftRpm: 2200,
+  },
 };
 
 function clamp(v, lo, hi) {

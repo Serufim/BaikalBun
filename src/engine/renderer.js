@@ -2119,8 +2119,6 @@ export class Renderer {
     const h1 = w1 * h1Mult;
     const h2 = w2 * h2Mult;
 
-    // World-projected 3D cliff embankment: shoulder base -> crest -> outer upland ridge
-    // Zero screen-edge curtain quads & zero sawtooth triangles on curves!
     const bx1 = x1 + side * w1 * 1.15;
     const bx2 = x2 + side * w2 * 1.15;
     const tx1 = x1 + side * w1 * 2.25;
@@ -2132,21 +2130,18 @@ export class Renderer {
     const yb1 = y1 + 2;
     const yb2 = y2 + 2;
 
-    const parity = Math.floor(seg.index / 6) % 2;
     const isBaikal = segBiome.id === 'baikal_coast';
-    let rockCol = isBaikal
-      ? (parity === 0 ? '#625d58' : '#585450')
-      : (parity === 0 ? '#4d4f54' : '#45484e');
-    let uplandCol = lerpColorFast(rockCol, '#23262b', 0.22);
-    let crestCol = parity === 0 ? '#20452d' : '#254c32';
-    let strataCol = isBaikal ? '#7d7468' : '#65676b';
+    let rockCol = isBaikal ? '#6d6258' : '#505259';
+    let uplandCol = lerpColorFast(rockCol, '#23262b', 0.25);
+    let crestDark = isBaikal ? '#1f422b' : '#1b3826';
+    let crestLit = isBaikal ? '#2e5c39' : '#284d33';
 
+    const f = clamp(fogAmount * 0.90, 0, 0.90);
     if (fogAmount > 0.05) {
-      const f = clamp(fogAmount * 0.92, 0, 0.92);
       rockCol = lerpColorFast(rockCol, fogColor, f);
       uplandCol = lerpColorFast(uplandCol, fogColor, f);
-      crestCol = lerpColorFast(crestCol, fogColor, f);
-      strataCol = lerpColorFast(strataCol, fogColor, f);
+      crestDark = lerpColorFast(crestDark, fogColor, f);
+      crestLit = lerpColorFast(crestLit, fogColor, f);
     }
 
     const needClip = clipY < INTERNAL_HEIGHT && Math.max(yb1, yb2) > clipY;
@@ -2157,7 +2152,7 @@ export class Renderer {
       ctx.clip();
     }
 
-    // 1. Solid non-self-intersecting 6-point upland backing mass
+    // 1. Solid backing upland mass (zero curve holes!)
     ctx.fillStyle = uplandCol;
     ctx.beginPath();
     ctx.moveTo(bx1, yb1);
@@ -2169,35 +2164,72 @@ export class Renderer {
     ctx.closePath();
     ctx.fill();
 
-    // 2. Main road-facing rock slope quad
-    this._drawQuad(ctx, bx1, yb1, tx1, ty1, tx2, ty2, bx2, yb2, rockCol);
-
-    // 3. Calm continuous geological strata bands (scalar math, zero object allocations!)
-    if (w1 > 10 * RES_SCALE && h1 > 8) {
-      const s1aX1 = lerp(bx1, tx1, 0.28), s1aY1 = lerp(yb1, ty1, 0.28);
-      const s1bX1 = lerp(bx1, tx1, 0.40), s1bY1 = lerp(yb1, ty1, 0.40);
-      const s1bX2 = lerp(bx2, tx2, 0.40), s1bY2 = lerp(yb2, ty2, 0.40);
-      const s1aX2 = lerp(bx2, tx2, 0.28), s1aY2 = lerp(yb2, ty2, 0.28);
-      this._drawQuad(ctx, s1aX1, s1aY1, s1bX1, s1bY1, s1bX2, s1bY2, s1aX2, s1aY2, strataCol);
-
-      const s2aX1 = lerp(bx1, tx1, 0.58), s2aY1 = lerp(yb1, ty1, 0.58);
-      const s2bX1 = lerp(bx1, tx1, 0.68), s2bY1 = lerp(yb1, ty1, 0.68);
-      const s2bX2 = lerp(bx2, tx2, 0.68), s2bY2 = lerp(yb2, ty2, 0.68);
-      const s2aX2 = lerp(bx2, tx2, 0.58), s2aY2 = lerp(yb2, ty2, 0.58);
-      this._drawQuad(ctx, s2aX1, s2aY1, s2bX1, s2bY1, s2bX2, s2bY2, s2aX2, s2aY2, uplandCol);
+    // 2. Seamless 16-bit granite rock texture mapped along road-facing cliff slope (zero zebra stripes!)
+    const cliffTex = this.atlas && (isBaikal ? this.atlas.tex_cliff_baikal : this.atlas.tex_cliff_pass);
+    if (cliffTex && cliffTex.canvas && w1 > 5 && Math.abs(yb1 - ty1) > 4) {
+      const sliceCount = 12;
+      const u0 = ((seg.index % sliceCount) + sliceCount) % sliceCount / sliceCount;
+      const sx = Math.floor(u0 * cliffTex.w);
+      const sw = Math.max(2, Math.ceil(cliffTex.w / sliceCount));
+      // Draw 3 seamless angled sub-strips from shoulder base -> rock crest
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(bx1, yb1);
+      ctx.lineTo(tx1, ty1);
+      ctx.lineTo(tx2, ty2);
+      ctx.lineTo(bx2, yb2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.imageSmoothingEnabled = false;
+      const rows = w1 > 18 ? 3 : 2;
+      for (let r = 0; r < rows; r++) {
+        const vA = r / rows;
+        const vB = (r + 1) / rows;
+        const xA = Math.min(lerp(bx1, tx1, vA), lerp(bx2, tx2, vA), lerp(bx1, tx1, vB), lerp(bx2, tx2, vB)) - 1.5;
+        const xB = Math.max(lerp(bx1, tx1, vA), lerp(bx2, tx2, vA), lerp(bx1, tx1, vB), lerp(bx2, tx2, vB)) + 1.5;
+        const yA = Math.min(lerp(yb1, ty1, vA), lerp(yb2, ty2, vA), lerp(yb1, ty1, vB), lerp(yb2, ty2, vB)) - 1;
+        const yB = Math.max(lerp(yb1, ty1, vA), lerp(yb2, ty2, vA), lerp(yb1, ty1, vB), lerp(yb2, ty2, vB)) + 1;
+        const sy = Math.floor((1 - vB) * cliffTex.h);
+        const sh = Math.max(2, Math.ceil((vB - vA) * cliffTex.h));
+        if (xB > xA && yB > yA) {
+          ctx.drawImage(cliffTex.canvas, sx, sy, sw, sh, xA, yA, xB - xA, yB - yA);
+        }
+      }
+      if (f > 0.05) {
+        ctx.globalAlpha = clamp(f * 0.85, 0, 0.85);
+        ctx.fillStyle = fogColor;
+        ctx.fill();
+      }
+      ctx.restore();
+    } else {
+      this._drawQuad(ctx, bx1, yb1, tx1, ty1, tx2, ty2, bx2, yb2, rockCol);
     }
 
-    // 4. Clean flush forested crest cap seamlessly capping the rock slope & upland plateau
-    ctx.fillStyle = crestCol;
+    // 3. Rugged scalloped dark-pine forested crest ridge replacing flat green stripe!
+    const bump1 = (Math.sin(seg.index * 1.37) * 0.5 + 0.5) * Math.max(2, h1 * 0.14);
+    const bump2 = (Math.sin((seg.index + 1) * 1.37) * 0.5 + 0.5) * Math.max(2, h2 * 0.14);
+    const midX = (tx1 + tx2) * 0.5;
+    const midY = (ty1 + ty2) * 0.5 - (0.35 + hash1(seg.index * 9.7) * 0.65) * Math.max(3, h1 * 0.18);
+    ctx.fillStyle = crestDark;
     ctx.beginPath();
-    ctx.moveTo(lerp(bx1, tx1, 0.78), lerp(yb1, ty1, 0.86));
-    ctx.lineTo(tx1, ty1);
-    ctx.lineTo(ox1, ty1);
-    ctx.lineTo(ox2, ty2);
-    ctx.lineTo(tx2, ty2);
-    ctx.lineTo(lerp(bx2, tx2, 0.78), lerp(yb2, ty2, 0.86));
+    ctx.moveTo(lerp(bx1, tx1, 0.82), lerp(yb1, ty1, 0.86));
+    ctx.lineTo(tx1, ty1 - bump1);
+    ctx.lineTo(midX, midY);
+    ctx.lineTo(tx2, ty2 - bump2);
+    ctx.lineTo(ox2, ty2 - bump2 * 0.4);
+    ctx.lineTo(ox1, ty1 - bump1 * 0.4);
+    ctx.lineTo(lerp(bx2, tx2, 0.82), lerp(yb2, ty2, 0.86));
     ctx.closePath();
     ctx.fill();
+
+    // Sunlit pine edge accent along the ridge
+    ctx.strokeStyle = crestLit;
+    ctx.lineWidth = Math.max(1, Math.min(2.5, w1 * 0.015));
+    ctx.beginPath();
+    ctx.moveTo(tx1, ty1 - bump1);
+    ctx.lineTo(midX, midY);
+    ctx.lineTo(tx2, ty2 - bump2);
+    ctx.stroke();
 
     if (needClip) ctx.restore();
   }
@@ -2639,6 +2671,39 @@ export class Renderer {
       this._drawQuad(ctx, rx1, y1, rx1, wt1, rx2, wt2, rx2, y2, isRib ? ribCol : wallCol);
     }
 
+    // Subtle unified 16-bit granite rock grain on close KBZD / stone tunnel walls
+    if ((style === 'kbzd' || style === 'stone') && w1 >= 18 && seg.p1.camera.z < SEGMENT_LENGTH * 34) {
+      const rockTex = this.atlas && (style === 'kbzd' ? this.atlas.tex_cliff_baikal : this.atlas.tex_cliff_pass);
+      if (rockTex && rockTex.canvas) {
+        const u0 = ((seg.index % 12) + 12) % 12 / 12;
+        const sx = Math.floor(u0 * rockTex.w);
+        const sw = Math.max(2, Math.ceil(rockTex.w / 12));
+        const stampWallGranite = (bx1, by1, tx1, ty1, tx2, ty2, bx2, by2) => {
+          const minX = Math.min(bx1, tx1, tx2, bx2);
+          const maxX = Math.max(bx1, tx1, tx2, bx2);
+          const minY = Math.min(by1, ty1, ty2, by2);
+          const maxY = Math.max(by1, ty1, ty2, by2);
+          if (maxX <= minX + 1 || maxY <= minY + 1) return;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(bx1, by1);
+          ctx.lineTo(tx1, ty1);
+          ctx.lineTo(tx2, ty2);
+          ctx.lineTo(bx2, by2);
+          ctx.closePath();
+          ctx.clip();
+          ctx.imageSmoothingEnabled = false;
+          ctx.globalAlpha = 0.34;
+          ctx.drawImage(rockTex.canvas, sx, 0, sw, rockTex.h, minX, minY, maxX - minX, maxY - minY);
+          ctx.restore();
+        };
+        stampWallGranite(lx1, y1, lx1, wt1, lx2, wt2, lx2, y2);
+        if (!isWindowRight) {
+          stampWallGranite(rx1, y1, rx1, wt1, rx2, wt2, rx2, y2);
+        }
+      }
+    }
+
     // Orange tile safety stripe (concrete) or neon rails (neon)
     if (stripeCol) {
       const sb1 = y1 - wallH1 * 0.26;
@@ -2730,7 +2795,7 @@ export class Renderer {
       }
     }
 
-    // Warm glowing ceiling light fixtures every 4 segments
+    // Warm glowing ceiling light fixtures every 4 segments + reflective safety alcove markers every 24!
     if (isRib && w1 > 8) {
       const lampY = (wt1 * 0.5 + at1 * 0.5) - (at1 - wt1) * 0.06;
       const pulse = 0.85 + Math.sin(timeSec * 4 + k) * 0.15;
@@ -2745,6 +2810,14 @@ export class Renderer {
       ctx.fillStyle = style === 'neon' ? '#e8ffff' : '#fff6d8';
       ctx.fillRect(Math.round(x1 - lw * 0.5), Math.round(lampY), lw, lh);
       ctx.globalAlpha = 1;
+    }
+    if (k % 24 === 0 && w1 > 16) {
+      const mCol = style === 'neon' ? '#ff2ec4' : '#ff9922';
+      const mw = Math.max(2, Math.round(w1 * 0.04));
+      const mh = Math.max(3, Math.round(w1 * 0.12));
+      ctx.fillStyle = mCol;
+      ctx.fillRect(Math.round(lx1 + 1), Math.round(y1 - wallH1 * 0.42), mw, mh);
+      if (!isWindowRight) ctx.fillRect(Math.round(rx1 - mw - 1), Math.round(y1 - wallH1 * 0.42), mw, mh);
     }
 
     ctx.restore();
@@ -2856,6 +2929,11 @@ export class Renderer {
     crestCol = lerpColor(crestCol, fogColor, f);
     rimCol = lerpColor(rimCol, fogColor, f * 0.7);
 
+    const isRockPortal = style === 'kbzd' || style === 'stone' || style === 'concrete';
+    const rockTex = isRockPortal && this.atlas
+      ? (style === 'kbzd' ? this.atlas.tex_cliff_baikal : this.atlas.tex_cliff_pass)
+      : null;
+
     ctx.save();
     if (clipY < INTERNAL_HEIGHT) {
       ctx.beginPath();
@@ -2864,7 +2942,6 @@ export class Renderer {
     }
 
     // Tapered craggy mountain/rock headwall around the tunnel mouth (keeps snow peaks visible above!)
-    ctx.fillStyle = stoneCol;
     ctx.beginPath();
     ctx.moveTo(cx - leftBase, y + 4);
     ctx.lineTo(cx - leftBase * 0.86, y - moundH * 0.62);
@@ -2882,33 +2959,103 @@ export class Renderer {
     ctx.quadraticCurveTo(cx, y - archH, cx + boreW, y - wallH);
     ctx.lineTo(cx + boreW, y + 2);
     ctx.closePath();
+
+    ctx.fillStyle = stoneCol;
     ctx.fill('evenodd');
 
-    // Subtle shaded rock facet along outer left shoulder
-    ctx.fillStyle = rockShade;
-    ctx.beginPath();
-    ctx.moveTo(cx - leftBase, y + 4);
-    ctx.lineTo(cx - leftBase * 0.86, y - moundH * 0.62);
-    ctx.lineTo(cx - boreW - w * 0.25, y - wallH * 0.95);
-    ctx.lineTo(cx - boreW - w * 0.16, y + 4);
-    ctx.closePath();
-    ctx.fill();
+    if (rockTex && rockTex.canvas && w >= 10) {
+      // Seamless 16-bit granite rock texture matching _drawCliffWall right beside the portal!
+      ctx.save();
+      ctx.clip('evenodd');
+      ctx.imageSmoothingEnabled = false;
+      const minX = cx - leftBase;
+      const maxX = cx + rightBase;
+      const minY = y - moundH * 1.06;
+      const maxY = y + 4;
+      const tileW = Math.max(24, w * 1.55);
+      const cropY = Math.floor(rockTex.h * 0.22);
+      const cropH = Math.max(8, rockTex.h - cropY);
+      const tileH = Math.max(20, tileW * (cropH / Math.max(1, rockTex.w)));
+      for (let ty = minY; ty < maxY; ty += tileH) {
+        for (let tx = minX; tx < maxX; tx += tileW) {
+          ctx.drawImage(rockTex.canvas, 0, cropY, rockTex.w, cropH, tx, ty, tileW + 1, tileH + 1);
+        }
+      }
+      // Subtle shaded left rock shoulder facet
+      ctx.fillStyle = 'rgba(20, 18, 16, 0.24)';
+      ctx.beginPath();
+      ctx.moveTo(cx - leftBase, y + 4);
+      ctx.lineTo(cx - leftBase * 0.86, y - moundH * 0.62);
+      ctx.lineTo(cx - boreW - w * 0.25, y - wallH * 0.95);
+      ctx.lineTo(cx - boreW - w * 0.16, y + 4);
+      ctx.closePath();
+      ctx.fill();
+      if (f > 0.05) {
+        ctx.globalAlpha = clamp(f * 0.85, 0, 0.85);
+        ctx.fillStyle = fogColor;
+        ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
+      }
+      ctx.restore();
+    } else {
+      // Subtle shaded rock facet along outer left shoulder (neon / far LOD)
+      ctx.fillStyle = rockShade;
+      ctx.beginPath();
+      ctx.moveTo(cx - leftBase, y + 4);
+      ctx.lineTo(cx - leftBase * 0.86, y - moundH * 0.62);
+      ctx.lineTo(cx - boreW - w * 0.25, y - wallH * 0.95);
+      ctx.lineTo(cx - boreW - w * 0.16, y + 4);
+      ctx.closePath();
+      ctx.fill();
+    }
 
-    // Moss/pine crest cap hugging the top of the tapered rock mound
-    ctx.fillStyle = crestCol;
-    ctx.beginPath();
-    ctx.moveTo(cx - leftBase * 0.84, y - moundH * 0.60);
-    ctx.lineTo(cx - w * 1.68, y - moundH * 0.92);
-    ctx.lineTo(cx - w * 0.75, y - moundH * 1.04);
-    ctx.lineTo(cx + w * 0.35, y - moundH * 0.99);
-    ctx.lineTo(cx + w * 1.18, y - moundH * 0.86);
-    ctx.lineTo(cx + w * 0.92, y - moundH * 0.76);
-    ctx.lineTo(cx - w * 0.70, y - moundH * 0.88);
-    ctx.lineTo(cx - w * 1.50, y - moundH * 0.76);
-    ctx.closePath();
-    ctx.fill();
+    // Scalloped dark-pine forested ridge crest matching _drawCliffWall palette
+    if (isRockPortal) {
+      const crestDark = lerpColorFast(style === 'kbzd' ? '#1f422b' : '#1b3826', fogColor, f);
+      const crestLit = lerpColorFast(style === 'kbzd' ? '#2e5c39' : '#284d33', fogColor, f);
+      const ridgePts = [
+        [cx - leftBase * 0.86, y - moundH * 0.60],
+        [cx - w * 2.15, y - moundH * 0.80],
+        [cx - w * 1.68, y - moundH * 0.96],
+        [cx - w * 1.22, y - moundH * 1.01],
+        [cx - w * 0.75, y - moundH * 1.09],
+        [cx - w * 0.20, y - moundH * 1.03],
+        [cx + w * 0.35, y - moundH * 1.04],
+        [cx + w * 0.78, y - moundH * 0.95],
+        [cx + w * 1.18, y - moundH * 0.90],
+        [cx + rightBase * (isWindowRight ? 0.95 : 0.85), y - moundH * (isWindowRight ? 0.74 : 0.60)],
+      ];
+      ctx.fillStyle = crestDark;
+      ctx.beginPath();
+      ctx.moveTo(ridgePts[0][0], ridgePts[0][1]);
+      for (let i = 1; i < ridgePts.length; i++) ctx.lineTo(ridgePts[i][0], ridgePts[i][1]);
+      for (let i = ridgePts.length - 1; i >= 0; i--) {
+        ctx.lineTo(ridgePts[i][0] * 0.995 + cx * 0.005, ridgePts[i][1] + moundH * 0.14);
+      }
+      ctx.closePath();
+      ctx.fill();
 
-    // Dressed stone masonry keystone arch collar around tunnel mouth
+      ctx.strokeStyle = crestLit;
+      ctx.lineWidth = Math.max(1, Math.min(2.5, w * 0.015));
+      ctx.beginPath();
+      ctx.moveTo(ridgePts[0][0], ridgePts[0][1]);
+      for (let i = 1; i < ridgePts.length; i++) ctx.lineTo(ridgePts[i][0], ridgePts[i][1]);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = crestCol;
+      ctx.beginPath();
+      ctx.moveTo(cx - leftBase * 0.84, y - moundH * 0.60);
+      ctx.lineTo(cx - w * 1.68, y - moundH * 0.92);
+      ctx.lineTo(cx - w * 0.75, y - moundH * 1.04);
+      ctx.lineTo(cx + w * 0.35, y - moundH * 0.99);
+      ctx.lineTo(cx + w * 1.18, y - moundH * 0.86);
+      ctx.lineTo(cx + w * 0.92, y - moundH * 0.76);
+      ctx.lineTo(cx - w * 0.70, y - moundH * 0.88);
+      ctx.lineTo(cx - w * 1.50, y - moundH * 0.76);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Dressed stone masonry keystone arch collar around tunnel mouth (+ subtle block joints!)
     ctx.strokeStyle = rimCol;
     ctx.lineWidth = Math.max(2, Math.round(w * 0.14));
     ctx.beginPath();
@@ -2917,6 +3064,24 @@ export class Renderer {
     ctx.quadraticCurveTo(cx, y - archH - w * 0.05, cx + boreW + w * 0.04, y - wallH);
     ctx.lineTo(cx + boreW + w * 0.04, y);
     ctx.stroke();
+
+    if (style !== 'neon' && w >= 18) {
+      // Warm granite masonry block joints & keystone blocks around KBZD / stone portals
+      ctx.strokeStyle = lerpColor('#2d2824', fogColor, f * 0.7);
+      ctx.lineWidth = 1;
+      for (let b = 0; b <= 6; b++) {
+        const u = b / 6;
+        const bx = lerp(cx - boreW - w * 0.11, cx - boreW + w * 0.03, 0);
+        const by = lerp(y, y - wallH, u);
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + w * 0.14, by); ctx.stroke();
+        const rx = cx + boreW - w * 0.03;
+        ctx.beginPath(); ctx.moveTo(rx, by); ctx.lineTo(rx + w * 0.14, by); ctx.stroke();
+      }
+      // Keystone crown block
+      ctx.fillStyle = lerpColor('#a89e92', fogColor, f * 0.65);
+      ctx.fillRect(Math.round(cx - w * 0.10), Math.round(y - archH - w * 0.16), Math.round(w * 0.20), Math.round(w * 0.18));
+      ctx.strokeRect(Math.round(cx - w * 0.10), Math.round(y - archH - w * 0.16), Math.round(w * 0.20), Math.round(w * 0.18));
+    }
 
     // Cyrillic tunnel sign plaque centered over the arch
     const name = t.name || 'ТОННЕЛЬ';
@@ -3528,6 +3693,431 @@ export class Renderer {
     ctx.restore();
   }
 
+  _drawIceTent3D(ctx, nearSeg, farSeg, seg, nearIdx, b, clipY, fogAmount, fogColor) {
+    // Colorful Baikal Ice 3D winter fishing tents: "cube" (pop-up square) & "dome" (6-sided lotus)!
+    const side = b.side >= 0 ? 1 : -1;
+    const off = b.offset || 1.9;
+    const width = b.width || 0.30;
+    const wallH = b.wallHeight || 760;
+    const roofH = b.roofHeight || 290;
+    const pt = this._makeProj3D(nearSeg, farSeg);
+    const f = clamp(fogAmount * 0.72, 0, 0.72);
+    const drawFront = nearIdx === seg.index;
+
+    const palettes = {
+      orange: { lit: '#f57622', shade: '#bf5012', roof: '#fff5e6' },
+      yellow: { lit: '#f5cf27', shade: '#c29a11', roof: '#2165b5' },
+      blue:   { lit: '#257be0', shade: '#17549e', roof: '#edf6ff' },
+      red:    { lit: '#e03131', shade: '#a61c1c', roof: '#f7f4f0' },
+      lime:   { lit: '#57c92a', shade: '#398f19', roof: '#e8f7e4' },
+      teal:   { lit: '#18a8a3', shade: '#0f736f', roof: '#fff08c' },
+    };
+    const pal = palettes[b.color] || palettes.orange;
+    const cLit = lerpColorFast(pal.lit, fogColor, f);
+    const cShade = lerpColorFast(pal.shade, fogColor, f);
+    const cRoof = lerpColorFast(pal.roof, fogColor, f);
+    const snowCol = lerpColorFast('#edf7ff', fogColor, f * 0.5);
+    const inkCol = lerpColorFast('#232a36', fogColor, f * 0.7);
+    const refCol = lerpColorFast('#ffffff', fogColor, f * 0.35);
+    const glowCol = lerpColorFast('#ffcf5c', fogColor, f * 0.3);
+
+    const effectiveClip = nearSeg.clip !== undefined ? nearSeg.clip : clipY;
+    ctx.save();
+    if (effectiveClip < INTERNAL_HEIGHT) {
+      ctx.beginPath();
+      ctx.rect(0, 0, INTERNAL_WIDTH, effectiveClip);
+      ctx.clip();
+    }
+
+    const cLat = side * (off + width * 0.5);
+    const halfW = width * 0.5;
+    const innerLat = side * off;
+    const outerLat = side * (off + width);
+
+    // Subtle crisp ice shadow under tent
+    const shC = pt(cLat, 0.5, 0);
+    const shE = pt(cLat + halfW * 1.15, 0.5, 0);
+    const shR = Math.max(4, Math.abs(shE.x - shC.x));
+    ctx.fillStyle = 'rgba(22, 62, 102, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(shC.x, shC.y + 1, shR, Math.max(2, shR * 0.16), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (b.shape === 'dome') {
+      // 6-sided faceted lotus umbrella tent
+      const sides = 6;
+      const ring = [];
+      for (let k = 0; k < sides; k++) {
+        const a = (k / sides) * Math.PI * 2;
+        ring.push({ u: cLat + Math.cos(a) * halfW, v: 0.5 + Math.sin(a) * 0.5, a });
+      }
+      const facets = [];
+      for (let k = 0; k < sides; k++) {
+        const r0 = ring[k], r1 = ring[(k + 1) % sides];
+        facets.push({ k, r0, r1, midV: (r0.v + r1.v) * 0.5 });
+      }
+      facets.sort((a, c) => c.midV - a.midV);
+      const peak = pt(cLat, 0.5, wallH + roofH);
+
+      for (let i = 0; i < facets.length; i++) {
+        const { r0, r1 } = facets[i];
+        const b0 = pt(r0.u, r0.v, 0), b1 = pt(r1.u, r1.v, 0);
+        const t0 = pt(r0.u, r0.v, wallH), t1 = pt(r1.u, r1.v, wallH);
+        const midA = Math.atan2(Math.sin(r0.a) + Math.sin(r1.a), Math.cos(r0.a) + Math.cos(r1.a));
+        const lit = 0.5 + 0.5 * Math.cos(midA - 0.5);
+        this._drawQuad(ctx, b0.x, b0.y, b1.x, b1.y, t1.x, t1.y, t0.x, t0.y, lit > 0.5 ? cLit : cShade);
+        // White snow-bank skirt around bottom edge of each lotus gore
+        const sn0 = pt(r0.u, r0.v, wallH * 0.16), sn1 = pt(r1.u, r1.v, wallH * 0.16);
+        this._drawQuad(ctx, b0.x, b0.y, b1.x, b1.y, sn1.x, sn1.y, sn0.x, sn0.y, snowCol);
+        // Pyramid roof triangle gore
+        ctx.fillStyle = lit > 0.5 ? cRoof : lerpColorFast(pal.roof, pal.shade, 0.28);
+        ctx.beginPath(); ctx.moveTo(t0.x, t0.y); ctx.lineTo(t1.x, t1.y); ctx.lineTo(peak.x, peak.y); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = inkCol; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(b0.x, b0.y); ctx.lineTo(t0.x, t0.y); ctx.lineTo(peak.x, peak.y); ctx.stroke();
+      }
+      // Bright top hub finial cap
+      const finR = clamp(peak.w * 0.025, 1.4, 3.0);
+      ctx.fillStyle = refCol;
+      ctx.beginPath(); ctx.arc(peak.x, peak.y, finR, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // Classic Baikal winter "Cube" tent with pitched pop-up hub roof, snow skirt & zipper door!
+      const sN0 = pt(innerLat, 0, 0), sF0 = pt(innerLat, 1, 0);
+      const sN1 = pt(innerLat, 0, wallH), sF1 = pt(innerLat, 1, wallH);
+      const peak = pt(cLat, 0.5, wallH + roofH);
+      // Road-facing wall
+      this._drawQuad(ctx, sN0.x, sN0.y, sF0.x, sF0.y, sF1.x, sF1.y, sN1.x, sN1.y, cLit);
+      // White reflective safety band
+      const rbN0 = pt(innerLat, 0, wallH * 0.68), rbF0 = pt(innerLat, 1, wallH * 0.68);
+      const rbN1 = pt(innerLat, 0, wallH * 0.78), rbF1 = pt(innerLat, 1, wallH * 0.78);
+      this._drawQuad(ctx, rbN0.x, rbN0.y, rbF0.x, rbF0.y, rbF1.x, rbF1.y, rbN1.x, rbN1.y, refCol);
+      // White snow-bank skirt around bottom edge
+      const snN1 = pt(innerLat, 0, wallH * 0.16), snF1 = pt(innerLat, 1, wallH * 0.16);
+      this._drawQuad(ctx, sN0.x, sN0.y, sF0.x, sF0.y, snF1.x, snF1.y, snN1.x, snN1.y, snowCol);
+      // Subtle pop-up hub fiberglass X-cross ribs on road-facing wall
+      ctx.save();
+      ctx.globalAlpha = 0.32;
+      ctx.strokeStyle = inkCol;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(snN1.x, snN1.y); ctx.lineTo(sF1.x, sF1.y);
+      ctx.moveTo(sN1.x, sN1.y); ctx.lineTo(snF1.x, snF1.y);
+      ctx.stroke();
+      ctx.restore();
+
+      // Cozy warm glowing stove/lantern window on road-facing wall!
+      const w0 = pt(innerLat, 0.24, wallH * 0.36), w1 = pt(innerLat, 0.44, wallH * 0.36);
+      const w2 = pt(innerLat, 0.44, wallH * 0.58), w3 = pt(innerLat, 0.24, wallH * 0.58);
+      this._drawQuad(ctx, w0.x, w0.y, w1.x, w1.y, w2.x, w2.y, w3.x, w3.y, glowCol);
+
+      // Front face with dark zippered entrance arch
+      if (drawFront) {
+        const o0 = pt(outerLat, 0, 0), o1 = pt(outerLat, 0, wallH);
+        this._drawQuad(ctx, sN0.x, sN0.y, o0.x, o0.y, o1.x, o1.y, sN1.x, sN1.y, cShade);
+        const so1 = pt(outerLat, 0, wallH * 0.16);
+        this._drawQuad(ctx, sN0.x, sN0.y, o0.x, o0.y, so1.x, so1.y, snN1.x, snN1.y, snowCol);
+        // Entrance door (taller proportional zipper flap!)
+        const d0 = pt(lerp(innerLat, outerLat, 0.28), 0, 0);
+        const d1 = pt(lerp(innerLat, outerLat, 0.72), 0, 0);
+        const d2 = pt(lerp(innerLat, outerLat, 0.62), 0, wallH * 0.76);
+        const d3 = pt(lerp(innerLat, outerLat, 0.38), 0, wallH * 0.76);
+        this._drawQuad(ctx, d0.x, d0.y, d1.x, d1.y, d2.x, d2.y, d3.x, d3.y, inkCol);
+        // Front pitched roof triangle
+        ctx.fillStyle = lerpColorFast(pal.roof, pal.shade, 0.22);
+        ctx.beginPath(); ctx.moveTo(sN1.x, sN1.y); ctx.lineTo(o1.x, o1.y); ctx.lineTo(peak.x, peak.y); ctx.closePath(); ctx.fill();
+      }
+      // Road-facing pitched roof triangle
+      ctx.fillStyle = cRoof;
+      ctx.beginPath(); ctx.moveTo(sN1.x, sN1.y); ctx.lineTo(sF1.x, sF1.y); ctx.lineTo(peak.x, peak.y); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = inkCol; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(sN0.x, sN0.y); ctx.lineTo(sN1.x, sN1.y); ctx.lineTo(peak.x, peak.y); ctx.lineTo(sF1.x, sF1.y); ctx.stroke();
+      // Small roof vent / hub cap at apex
+      const capR = clamp(peak.w * 0.024, 1.4, 3.0);
+      ctx.fillStyle = inkCol;
+      ctx.beginPath(); ctx.arc(peak.x, peak.y, capR, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _drawKiosk3D(ctx, nearSeg, farSeg, seg, nearIdx, b, clipY, fogAmount, fogColor) {
+    // Cozy 3D Siberian village roadside kiosk ("Ларёк") with projecting striped awning & lit counter!
+    const side = b.side >= 0 ? 1 : -1;
+    const off = b.offset || 1.76;
+    const width = b.width || 0.62;
+    const H = b.height || 1520;
+    const pt = this._makeProj3D(nearSeg, farSeg);
+    const f = clamp(fogAmount * 0.78, 0, 0.78);
+    const drawFront = nearIdx === seg.index;
+
+    const tex = this.atlas && this.atlas.facade_kiosk && this.atlas.facade_kiosk.canvas ? this.atlas.facade_kiosk : null;
+    const ewTex = this.atlas && this.atlas.endwall_kiosk && this.atlas.endwall_kiosk.canvas ? this.atlas.endwall_kiosk : null;
+    const wallCol = lerpColorFast('#7d5636', fogColor, f);
+    const sideCol = lerpColorFast('#5f3e26', fogColor, f);
+    const trimCol = lerpColorFast('#2a9da6', fogColor, f);
+    const roofCol = lerpColorFast('#396c73', fogColor, f);
+    const inkCol = lerpColorFast('#241812', fogColor, f * 0.7);
+
+    const effectiveClip = nearSeg.clip !== undefined ? nearSeg.clip : clipY;
+    ctx.save();
+    if (effectiveClip < INTERNAL_HEIGHT) {
+      ctx.beginPath();
+      ctx.rect(0, 0, INTERNAL_WIDTH, effectiveClip);
+      ctx.clip();
+    }
+
+    const iLat = side * off;
+    const oLat = side * (off + width);
+    const sN0 = pt(iLat, 0, 0), sF0 = pt(iLat, 1, 0);
+    const sN1 = pt(iLat, 0, H), sF1 = pt(iLat, 1, H);
+    // Solid road-facing booth wall
+    this._drawQuad(ctx, sN0.x, sN0.y, sF0.x, sF0.y, sF1.x, sF1.y, sN1.x, sN1.y, wallCol);
+    if (tex && Math.abs(sF0.x - sN0.x) > 4 && Math.abs(sN0.y - sN1.y) > 6) {
+      this._drawPerspectiveWall(ctx, tex, sN0.x, sN0.y, sF0.x, sF0.y, sN1.y, sF1.y, 0, 1);
+    }
+
+    // End-wall facing the player
+    if (drawFront) {
+      const o0 = pt(oLat, 0, 0), o1 = pt(oLat, 0, H);
+      this._drawQuad(ctx, sN0.x, sN0.y, o0.x, o0.y, o1.x, o1.y, sN1.x, sN1.y, sideCol);
+      if (ewTex && ewTex.loaded && Math.abs(o0.x - sN0.x) > 4 && Math.abs(sN0.y - sN1.y) > 6) {
+        const xL = Math.min(sN0.x, o0.x), fw = Math.abs(o0.x - sN0.x), fh = sN0.y - sN1.y;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(ewTex.canvas, xL, sN1.y, fw, fh);
+      }
+      ctx.strokeStyle = inkCol; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(sN0.x, sN0.y); ctx.lineTo(o0.x, o0.y); ctx.lineTo(o1.x, o1.y); ctx.lineTo(sN1.x, sN1.y); ctx.closePath(); ctx.stroke();
+    }
+
+    // Flat overhanging turquoise-trimmed roof cap
+    const rN = pt(oLat, 0, H + 60), rF = pt(oLat, 1, H + 60);
+    const riN = pt(iLat - side * 0.08, 0, H + 40), riF = pt(iLat - side * 0.08, 1, H + 40);
+    this._drawQuad(ctx, riN.x, riN.y, riF.x, riF.y, rF.x, rF.y, rN.x, rN.y, roofCol);
+
+    // Projecting striped red-white awning jutting toward road!
+    const awZTop = H * 0.72, awZBot = H * 0.56;
+    const awOutLat = iLat - side * 0.14;
+    const aN0 = pt(iLat, 0.04, awZTop), aF0 = pt(iLat, 0.96, awZTop);
+    const aN1 = pt(awOutLat, 0.04, awZBot), aF1 = pt(awOutLat, 0.96, awZBot);
+    for (let s = 0; s < 6; s++) {
+      const u0 = s / 6, u1 = (s + 1) / 6;
+      const p0 = { x: lerp(aN0.x, aF0.x, u0), y: lerp(aN0.y, aF0.y, u0) };
+      const p1 = { x: lerp(aN0.x, aF0.x, u1), y: lerp(aN0.y, aF0.y, u1) };
+      const p2 = { x: lerp(aN1.x, aF1.x, u1), y: lerp(aN1.y, aF1.y, u1) };
+      const p3 = { x: lerp(aN1.x, aF1.x, u0), y: lerp(aN1.y, aF1.y, u0) };
+      this._drawQuad(ctx, p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, p3.x, p3.y, lerpColorFast(s % 2 === 0 ? '#d93636' : '#f7f3eb', fogColor, f));
+    }
+
+    // Bright turquoise-framed rooftop sign fascia ("ПОЗЫ" / "ПРОДУКТЫ" / "БАЙКАЛ")
+    if (drawFront && Math.abs(sF0.x - sN0.x) > 12) {
+      const signLabels = ['ПОЗЫ', 'ПРОДУКТЫ', 'БАЙКАЛ'];
+      const label = signLabels[Math.abs(b.seed || 0) % signLabels.length];
+      const sc = pt(iLat, 0.5, H + 150);
+      const sw = clamp(Math.abs(sF0.x - sN0.x) * 0.72, 18, 52);
+      const sh = clamp(sw * 0.28, 7, 13);
+      ctx.fillStyle = trimCol;
+      ctx.fillRect(Math.round(sc.x - sw * 0.5), Math.round(sc.y - sh), Math.round(sw), Math.round(sh));
+      ctx.strokeStyle = lerpColorFast('#fff2b2', fogColor, f * 0.4);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(sc.x - sw * 0.5), Math.round(sc.y - sh), Math.round(sw), Math.round(sh));
+      if (sh >= 9) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `bold ${Math.max(5, Math.round(sh * 0.62))}px monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, Math.round(sc.x), Math.round(sc.y - sh * 0.5));
+      }
+    }
+
+    ctx.restore();
+  }
+
+  _drawIceTownBuilding3D(ctx, nearSeg, farSeg, seg, nearIdx, b, clipY, fogAmount, fogColor, timeSec = 0) {
+    // Translucent glowing crystal Baikal Ice Town izbas & LED-lit columns!
+    const side = b.side >= 0 ? 1 : -1;
+    const off = b.offset || 2.15;
+    const width = b.width || (b.type === 'ice_column_3d' ? 0.28 : 0.94);
+    const H = b.height || (b.type === 'ice_column_3d' ? 2350 : 2200);
+    const isCol = b.type === 'ice_column_3d';
+    const pt = this._makeProj3D(nearSeg, farSeg);
+    const f = clamp(fogAmount * 0.72, 0, 0.72);
+    const drawFront = nearIdx === seg.index;
+
+    const pulse = 0.75 + 0.25 * Math.sin(timeSec * 3.2 + (b.seed || 0) * 0.6);
+    const iceLit = lerpColorFast('#7ce6ff', fogColor, f * 0.7);
+    const iceShade = lerpColorFast('#309bd1', fogColor, f * 0.7);
+    const iceTop = lerpColorFast('#e6fbff', fogColor, f * 0.5);
+    const ledCol = lerpColorFast((b.seed || 0) % 2 === 0 ? '#ffe680' : '#4ef5ff', fogColor, f * 0.35);
+    const inkCol = lerpColorFast('#13466b', fogColor, f * 0.7);
+
+    const effectiveClip = nearSeg.clip !== undefined ? nearSeg.clip : clipY;
+    ctx.save();
+    if (effectiveClip < INTERNAL_HEIGHT) {
+      ctx.beginPath();
+      ctx.rect(0, 0, INTERNAL_WIDTH, effectiveClip);
+      ctx.clip();
+    }
+
+    const iLat = side * off;
+    const oLat = side * (off + width);
+    const cLat = side * (off + width * 0.5);
+    const sN0 = pt(iLat, 0, 0), sF0 = pt(iLat, 1, 0);
+    const sN1 = pt(iLat, 0, H), sF1 = pt(iLat, 1, H);
+
+    if (isCol) {
+      // Faceted glowing crystal ice column with stepped plinth & LED finial!
+      const pN0 = pt(iLat - side * 0.05, 0, 0), pF0 = pt(iLat - side * 0.05, 1, 0);
+      const pN1 = pt(iLat - side * 0.05, 0, H * 0.14), pF1 = pt(iLat - side * 0.05, 1, H * 0.14);
+      this._drawQuad(ctx, pN0.x, pN0.y, pF0.x, pF0.y, pF1.x, pF1.y, pN1.x, pN1.y, iceShade);
+      this._drawQuad(ctx, sN0.x, sN0.y, sF0.x, sF0.y, sF1.x, sF1.y, sN1.x, sN1.y, iceLit);
+      if (drawFront) {
+        const o0 = pt(oLat, 0, 0), o1 = pt(oLat, 0, H);
+        this._drawQuad(ctx, sN0.x, sN0.y, o0.x, o0.y, o1.x, o1.y, sN1.x, sN1.y, iceShade);
+      }
+      // Glowing crystal crown & warm/cyan LED cap
+      const peak = pt(cLat, 0.5, H + 340);
+      ctx.fillStyle = iceTop;
+      ctx.beginPath(); ctx.moveTo(sN1.x, sN1.y); ctx.lineTo(sF1.x, sF1.y); ctx.lineTo(peak.x, peak.y); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = inkCol; ctx.lineWidth = 1; ctx.stroke();
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = ledCol;
+      const orbR = clamp(peak.w * 0.036, 2, 5.5);
+      ctx.beginPath(); ctx.arc(peak.x, peak.y, orbR, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // Crystal ice log cabin (ice_izba_3d) using baked translucent ice block facade + icicles!
+    const tex = this.atlas && this.atlas.facade_ice_izba && this.atlas.facade_ice_izba.canvas ? this.atlas.facade_ice_izba : null;
+    this._drawQuad(ctx, sN0.x, sN0.y, sF0.x, sF0.y, sF1.x, sF1.y, sN1.x, sN1.y, iceLit);
+    if (tex && Math.abs(sF0.x - sN0.x) > 4 && Math.abs(sN0.y - sN1.y) > 6) {
+      this._drawPerspectiveWall(ctx, tex, sN0.x, sN0.y, sF0.x, sF0.y, sN1.y, sF1.y, 0, 1);
+    }
+    if (drawFront) {
+      const o0 = pt(oLat, 0, 0), o1 = pt(oLat, 0, H);
+      this._drawQuad(ctx, sN0.x, sN0.y, o0.x, o0.y, o1.x, o1.y, sN1.x, sN1.y, iceShade);
+      // Glowing arched ice door on front wall
+      const d0 = pt(lerp(iLat, oLat, 0.30), 0, 0);
+      const d1 = pt(lerp(iLat, oLat, 0.70), 0, 0);
+      const d2 = pt(lerp(iLat, oLat, 0.68), 0, H * 0.44);
+      const d3 = pt(lerp(iLat, oLat, 0.32), 0, H * 0.44);
+      ctx.globalAlpha = pulse;
+      this._drawQuad(ctx, d0.x, d0.y, d1.x, d1.y, d2.x, d2.y, d3.x, d3.y, ledCol);
+      ctx.globalAlpha = 1;
+      const gPeak = pt(cLat, 0, H + 680);
+      ctx.fillStyle = iceTop;
+      ctx.beginPath(); ctx.moveTo(sN1.x, sN1.y); ctx.lineTo(o1.x, o1.y); ctx.lineTo(gPeak.x, gPeak.y); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = inkCol; ctx.lineWidth = 1; ctx.stroke();
+    }
+    // Translucent pitched ice roof ridge + shimmering snow trim
+    const rN = pt(cLat, 0, H + 680), rF = pt(cLat, 1, H + 680);
+    this._drawQuad(ctx, sN1.x, sN1.y, sF1.x, sF1.y, rF.x, rF.y, rN.x, rN.y, iceTop);
+    ctx.strokeStyle = inkCol; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(sN1.x, sN1.y); ctx.lineTo(rN.x, rN.y); ctx.lineTo(rF.x, rF.y); ctx.lineTo(sF1.x, sF1.y); ctx.closePath(); ctx.stroke();
+
+    ctx.restore();
+  }
+
+  _drawSynthBuilding3D(ctx, nearSeg, farSeg, seg, nearIdx, b, clipY, fogAmount, fogColor, timeSec = 0) {
+    // 3D Retrowave neon towers/arcades & Vaporwave pastel marble plazas/atriums!
+    const side = b.side >= 0 ? 1 : -1;
+    const off = b.offset || 2.02;
+    const width = b.width || 1.12;
+    const H = b.height || 4200;
+    const isRetro = b.type.startsWith('retro_');
+    const isTower = b.type === 'retro_tower_3d';
+    const pt = this._makeProj3D(nearSeg, farSeg);
+    const f = clamp(fogAmount * 0.78, 0, 0.78);
+    const drawFront = nearIdx === seg.index;
+
+    const texKey = b.type === 'retro_tower_3d'
+      ? 'facade_retro_tower'
+      : b.type === 'retro_arcade_3d'
+        ? 'facade_retro_arcade'
+        : b.type === 'vapor_plaza_3d'
+          ? 'facade_vapor_plaza'
+          : 'facade_vapor_atrium';
+    const tex = this.atlas && this.atlas[texKey] && this.atlas[texKey].canvas ? this.atlas[texKey] : null;
+
+    const sideBase = lerpColorFast(isRetro ? '#180d36' : '#ebd0e2', fogColor, f);
+    const frontBase = lerpColorFast(isRetro ? '#100826' : '#c9b0c7', fogColor, f);
+    const roofCol = lerpColorFast(isRetro ? '#28114d' : '#7ae6e0', fogColor, f);
+    const pulse = 0.72 + 0.28 * Math.sin(timeSec * 3.5 + (b.seed || 0) * 0.4);
+    const neonTrim = isRetro
+      ? ((b.seed || 0) % 2 === 0 ? '#2df7ff' : '#ff2ea6')
+      : '#ff8fd4';
+    const trimCol = lerpColorFast(neonTrim, fogColor, f * (isRetro ? 0.35 : 0.65));
+    const inkCol = lerpColorFast(isRetro ? '#0a041c' : '#3d284d', fogColor, f * 0.7);
+
+    const effectiveClip = nearSeg.clip !== undefined ? nearSeg.clip : clipY;
+    ctx.save();
+    if (effectiveClip < INTERNAL_HEIGHT) {
+      ctx.beginPath();
+      ctx.rect(0, 0, INTERNAL_WIDTH, effectiveClip);
+      ctx.clip();
+    }
+
+    const iLat = side * off;
+    const oLat = side * (off + width);
+    const sN0 = pt(iLat, 0, 0), sF0 = pt(iLat, 1, 0);
+    const sN1 = pt(iLat, 0, H), sF1 = pt(iLat, 1, H);
+    this._drawQuad(ctx, sN0.x, sN0.y, sF0.x, sF0.y, sF1.x, sF1.y, sN1.x, sN1.y, sideBase);
+
+    if (tex && Math.abs(sF0.x - sN0.x) >= 4) {
+      const xL = sN0.x <= sF0.x ? sN0 : sF0;
+      const xR = sN0.x <= sF0.x ? sF0 : sN0;
+      const topL = sN0.x <= sF0.x ? sN1 : sF1;
+      const topR = sN0.x <= sF0.x ? sF1 : sN1;
+      this._drawPerspectiveQuadTexture(ctx, tex, xL.x, xL.y, xR.x, xR.y, topR.y, topL.y, 0, 1, 0, 1, fogColor, fogAmount, 12, xL.sc, xR.sc);
+    }
+
+    if (drawFront) {
+      const o0 = pt(oLat, 0, 0), o1 = pt(oLat, 0, H);
+      this._drawQuad(ctx, sN0.x, sN0.y, o0.x, o0.y, o1.x, o1.y, sN1.x, sN1.y, frontBase);
+      if (tex && Math.abs(o0.x - sN0.x) >= 5) {
+        const xL = sN0.x <= o0.x ? sN0 : o0;
+        const xR = sN0.x <= o0.x ? o0 : sN0;
+        const topL = sN0.x <= o0.x ? sN1 : o1;
+        const topR = sN0.x <= o0.x ? o1 : sN1;
+        this._drawPerspectiveQuadTexture(ctx, tex, xL.x, xL.y, xR.x, xR.y, topR.y, topL.y, 0, 1, 0, 1, fogColor, clamp(fogAmount + 0.12, 0, 0.85), 6, xL.sc, xR.sc);
+      }
+      // Roof deck
+      if (sF1.y < sN1.y) {
+        const oF1 = pt(oLat, 1, H);
+        this._drawQuad(ctx, sN1.x, sN1.y, sF1.x, sF1.y, oF1.x, oF1.y, o1.x, o1.y, roofCol);
+      }
+      // Vaporwave stepped classical pediment OR Retrowave glowing roofline corner!
+      if (!isRetro && nearSeg.p1.screen.w > 12) {
+        const pm = pt((iLat + oLat) * 0.5, 0, H + 420);
+        ctx.fillStyle = lerpColorFast('#f7eef5', fogColor, f);
+        ctx.beginPath(); ctx.moveTo(sN1.x, sN1.y); ctx.lineTo(o1.x, o1.y); ctx.lineTo(pm.x, pm.y); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = trimCol; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+      ctx.strokeStyle = inkCol;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(sN0.x, sN0.y); ctx.lineTo(sN1.x, sN1.y); ctx.stroke();
+    }
+
+    // Glowing Retrowave neon trim bar OR crisp Vaporwave pastel cornice!
+    ctx.globalAlpha = isRetro ? pulse : 1;
+    ctx.strokeStyle = trimCol;
+    ctx.lineWidth = Math.max(1.5, Math.min(3.5, nearSeg.p1.screen.w * 0.022));
+    ctx.beginPath(); ctx.moveTo(sN1.x, sN1.y); ctx.lineTo(sF1.x, sF1.y); ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Retrowave tower rooftop neon antenna spire
+    if (isTower && nearSeg.p1.screen.w > 10) {
+      const antB = pt(side * (off + width * 0.5), 0.5, H);
+      const antT = pt(side * (off + width * 0.5), 0.5, H + 900);
+      ctx.strokeStyle = trimCol;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(antB.x, antB.y); ctx.lineTo(antT.x, antT.y); ctx.stroke();
+      ctx.fillStyle = '#ff2ea6';
+      ctx.beginPath(); ctx.arc(antT.x, antT.y, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   _drawBuilding3D(ctx, segments, seg, b, maxSegIdx, clipY, fogAmount, fogColor, timeSec = 0) {
     const span = b.span || 5;
     const farIdx = Math.min(maxSegIdx, seg.index + span);
@@ -3560,12 +4150,28 @@ export class Renderer {
       this._drawPagoda3D(ctx, nearSeg, farSeg, seg, nearIdx, b, clipY, fogAmount, fogColor, timeSec);
       return;
     }
+    if (b.type === 'ice_tent_3d') {
+      this._drawIceTent3D(ctx, nearSeg, farSeg, seg, nearIdx, b, clipY, fogAmount, fogColor);
+      return;
+    }
+    if (b.type === 'kiosk_3d') {
+      this._drawKiosk3D(ctx, nearSeg, farSeg, seg, nearIdx, b, clipY, fogAmount, fogColor);
+      return;
+    }
+    if (b.type === 'ice_izba_3d' || b.type === 'ice_column_3d') {
+      this._drawIceTownBuilding3D(ctx, nearSeg, farSeg, seg, nearIdx, b, clipY, fogAmount, fogColor, timeSec);
+      return;
+    }
+    if (b.type === 'retro_tower_3d' || b.type === 'retro_arcade_3d' || b.type === 'vapor_plaza_3d' || b.type === 'vapor_atrium_3d') {
+      this._drawSynthBuilding3D(ctx, nearSeg, farSeg, seg, nearIdx, b, clipY, fogAmount, fogColor, timeSec);
+      return;
+    }
 
     const side = b.side >= 0 ? 1 : -1;
     const off = b.offset || 1.62;
     const width = b.width || 1.1;
     const height = b.height || 2200;
-    const floors = b.floors || (b.type === 'wooden_izba_3d' ? 1 : (b.type === 'merchant_2f' || b.type === 'irkutsk_terem_2f') ? 2 : b.type === 'stalinka_4f' ? 4 : 5);
+    const floors = b.floors || ((b.type === 'wooden_izba_3d' || b.type === 'izba_carved_1f') ? 1 : (b.type === 'merchant_2f' || b.type === 'irkutsk_terem_2f' || b.type === 'izba_mansion_2f') ? 2 : b.type === 'stalinka_4f' ? 4 : 5);
     const seed = b.seed || (seg.index * 17 + (side > 0 ? 7 : 3));
 
     const innerOff = side * off;
@@ -3651,6 +4257,28 @@ export class Renderer {
       roofCol = hash1(seed + 7) > 0.45 ? '#3e5e50' : '#7f4536';
       eaveCol = '#614c37';
       plinthCol = '#786757';
+    } else if (b.type === 'izba_mansion_2f') {
+      // Photo 1: 2-story dark chocolate Irkutsk merchant wooden mansion w/ ornate cream nalichniki & balcony
+      sideCol = '#473022';
+      frontCol = '#362318';
+      trimCol = '#efe6d2';
+      accentCol = '#d8ccb2';
+      shutterCol = '#e6dcc5';
+      seamCol = '#2b1c13';
+      roofCol = '#444b54';
+      eaveCol = '#2d1e15';
+      plinthCol = '#5c534a';
+    } else if (b.type === 'izba_carved_1f') {
+      // Photo 2: 1-story weathered silver-brown Irkutsk carved izba w/ lacy frames & beige shutters
+      sideCol = '#75624e';
+      frontCol = '#5a4b3b';
+      trimCol = '#dfd0b8';
+      accentCol = '#c4b092';
+      shutterCol = '#cbb697';
+      seamCol = '#463a2e';
+      roofCol = '#61594e';
+      eaveCol = '#403429';
+      plinthCol = '#544a3f';
     } else if (b.type === 'wooden_izba_3d') {
       // Photo 1: dark brown round logs w/ mint-turquoise & white lace eaves + open shutters
       sideCol = hash1(seed + 3) > 0.35 ? '#754b2c' : '#855532';
@@ -3721,37 +4349,45 @@ export class Renderer {
           : 'facade_stalinka';
     const facadeKey = b.type === 'wooden_izba_3d'
       ? 'facade_izba'
-      : b.type === 'irkutsk_terem_2f'
-        ? 'facade_terem'
-        : b.type === 'gov_memorial_6f'
-          ? 'facade_gov_6f'
-          : (b.type === 'stalinka_4f' || b.type === 'merchant_2f')
-            ? stalinkaKey
-            : b.type === 'khrushchevka_brick'
-              ? 'facade_khrush_brick'
-              : 'facade_khrush_panel';
+      : b.type === 'izba_mansion_2f'
+        ? 'facade_izba_mansion'
+        : b.type === 'izba_carved_1f'
+          ? 'facade_izba_carved'
+          : b.type === 'irkutsk_terem_2f'
+            ? 'facade_terem'
+            : b.type === 'gov_memorial_6f'
+              ? 'facade_gov_6f'
+              : (b.type === 'stalinka_4f' || b.type === 'merchant_2f')
+                ? stalinkaKey
+                : b.type === 'khrushchevka_brick'
+                  ? 'facade_khrush_brick'
+                  : 'facade_khrush_panel';
     const facadeTex = this.atlas && this.atlas[facadeKey] && this.atlas[facadeKey].canvas
       ? this.atlas[facadeKey]
       : null;
 
     if (facadeTex) {
-      // ONLY wooden izba & terem have pitched roofs; merchant_2f uses flat-balustrade Stalinka facade!
-      const isPitchedRoof = b.type === 'wooden_izba_3d' || b.type === 'irkutsk_terem_2f';
+      // ONLY wooden izbas & terem have pitched roofs; merchant_2f uses flat-balustrade Stalinka facade!
+      const isPitchedRoof = b.type === 'wooden_izba_3d' || b.type === 'irkutsk_terem_2f' || b.type === 'izba_mansion_2f' || b.type === 'izba_carved_1f';
       const wallStart = clamp(facadeTex.wallStartFrac || 0.16, 0.04, 0.52);
       // Align solid opaque wall [wallStart..1.0] flush to [v=1.0..0.0] while transparent roofs/spires rise upward!
       const roofV = clamp(1.0 / (1.0 - wallStart), 1.06, 1.65);
 
       const endKeyPre = b.type === 'wooden_izba_3d'
         ? 'endwall_izba'
-        : b.type === 'irkutsk_terem_2f'
-          ? 'endwall_terem'
-          : b.type === 'gov_memorial_6f'
-            ? 'endwall_gov_6f'
-            : (b.type === 'stalinka_4f' || b.type === 'merchant_2f')
-              ? (stVariant === 3 ? 'endwall_stalinka_grey' : stVariant === 1 ? 'endwall_stalinka_terracotta' : stVariant === 2 ? 'endwall_stalinka_cream' : 'endwall_stalinka')
-              : b.type === 'khrushchevka_brick'
-                ? 'endwall_khrush_brick'
-                : 'endwall_khrush_panel';
+        : b.type === 'izba_mansion_2f'
+          ? 'endwall_izba_mansion'
+          : b.type === 'izba_carved_1f'
+            ? 'endwall_izba_carved'
+            : b.type === 'irkutsk_terem_2f'
+              ? 'endwall_terem'
+              : b.type === 'gov_memorial_6f'
+                ? 'endwall_gov_6f'
+                : (b.type === 'stalinka_4f' || b.type === 'merchant_2f')
+                  ? (stVariant === 3 ? 'endwall_stalinka_grey' : stVariant === 1 ? 'endwall_stalinka_terracotta' : stVariant === 2 ? 'endwall_stalinka_cream' : 'endwall_stalinka')
+                  : b.type === 'khrushchevka_brick'
+                    ? 'endwall_khrush_brick'
+                    : 'endwall_khrush_panel';
       const endTexPre = this.atlas && this.atlas[endKeyPre] && this.atlas[endKeyPre].canvas
         ? this.atlas[endKeyPre]
         : null;
@@ -3843,15 +4479,19 @@ export class Renderer {
         if (fW > 2 && fH > 2) {
           const endKey = b.type === 'wooden_izba_3d'
             ? 'endwall_izba'
-            : b.type === 'irkutsk_terem_2f'
-              ? 'endwall_terem'
-              : b.type === 'gov_memorial_6f'
-                ? 'endwall_gov_6f'
-                : (b.type === 'stalinka_4f' || b.type === 'merchant_2f')
-                  ? (stVariant === 3 ? 'endwall_stalinka_grey' : stVariant === 1 ? 'endwall_stalinka_terracotta' : stVariant === 2 ? 'endwall_stalinka_cream' : 'endwall_stalinka')
-                  : b.type === 'khrushchevka_brick'
-                    ? 'endwall_khrush_brick'
-                    : 'endwall_khrush_panel';
+            : b.type === 'izba_mansion_2f'
+              ? 'endwall_izba_mansion'
+              : b.type === 'izba_carved_1f'
+                ? 'endwall_izba_carved'
+                : b.type === 'irkutsk_terem_2f'
+                  ? 'endwall_terem'
+                  : b.type === 'gov_memorial_6f'
+                    ? 'endwall_gov_6f'
+                    : (b.type === 'stalinka_4f' || b.type === 'merchant_2f')
+                      ? (stVariant === 3 ? 'endwall_stalinka_grey' : stVariant === 1 ? 'endwall_stalinka_terracotta' : stVariant === 2 ? 'endwall_stalinka_cream' : 'endwall_stalinka')
+                      : b.type === 'khrushchevka_brick'
+                        ? 'endwall_khrush_brick'
+                        : 'endwall_khrush_panel';
           const endTex = this.atlas && this.atlas[endKey] && this.atlas[endKey].canvas
             ? this.atlas[endKey]
             : null;
@@ -5149,7 +5789,7 @@ export class Renderer {
     const s2 = farSeg.p2.screen.scale || 1;
     const f = clamp(fogAmount * 0.82, 0, 0.82);
 
-    const woodCol = lerpColorFast((Math.floor(seg.index / 2) % 2 === 0) ? '#9e6e42' : '#8d5f36', fogColor, f);
+    const woodCol = lerpColorFast('#96683e', fogColor, f);
     const railCol = lerpColorFast('#6e4624', fogColor, f);
     const trimBlue = lerpColorFast('#2459a8', fogColor, f);
     const trimGold = lerpColorFast('#e8bd46', fogColor, f);
@@ -5364,6 +6004,27 @@ export class Renderer {
     const cx = seg.p1.screen.x;
     const groundY = seg.p1.screen.y;
     const f = clamp(fogAmount * 0.60, 0, 0.60);
+
+    // Prefer the gorgeous Nano Banana cutout arch PNG when loaded!
+    const gateSpr = this.atlas && this.atlas.datsanGate && this.atlas.datsanGate.loaded && this.atlas.datsanGate.canvas
+      ? this.atlas.datsanGate
+      : null;
+    if (gateSpr) {
+      ctx.save();
+      if (clipY < INTERNAL_HEIGHT) {
+        ctx.beginPath();
+        ctx.rect(0, 0, INTERNAL_WIDTH, clipY);
+        ctx.clip();
+      }
+      const drawW = w * 5.45;
+      const drawH = drawW * (gateSpr.h / Math.max(1, gateSpr.w));
+      const gx = Math.round(cx - drawW * 0.5);
+      const gy = Math.round(groundY - drawH + Math.max(2, drawH * 0.01));
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(gateSpr.canvas, gx, gy, Math.round(drawW), Math.round(drawH));
+      ctx.restore();
+      return;
+    }
 
     const colL = cx - w * 1.32;
     const colR = cx + w * 1.32;

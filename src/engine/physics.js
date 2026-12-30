@@ -43,6 +43,8 @@ const NON_COLLIDABLE_SPRITES = new Set([
   'ges_crane',
   'eternal_flame_fire',
   'sign_baikalskaya',
+  'sign_bokhan',
+  'sign_khuzhir',
   'sign_roundabout',
   'sign_baikal_ring',
   'forest_wall_0',
@@ -53,6 +55,10 @@ const NON_COLLIDABLE_SPRITES = new Set([
   'forest_wall_5',
   'forest_wall_6',
   'forest_wall_7',
+  'olkhon_pine_wall_0',
+  'olkhon_pine_wall_1',
+  'olkhon_pine_wall_2',
+  'olkhon_pine_wall_3',
 ]);
 
 const DEFAULT_SPRITE_HITBOXES = {
@@ -145,6 +151,17 @@ export function createPlayerState({ mode = 'ARCADE', gearbox = 'AT', vehicleId =
     gearbox,
     finished: false,
     gameOver: false,
+    elapsedTime: 0,
+    topSpeedKmh: 0,
+    nearMissCount: 0,
+    health: 100,
+    maxHealth: 100,
+    damageFlash: 0,
+    glitchIntensity: 0,
+    glitchTimer: 0,
+    dying: false,
+    deathAnimTimer: 0,
+    gameOverReason: null,
     checkpointFlash: 0,
     nearMissFlash: 0,
     oncomingNearMissFlash: 0,
@@ -203,6 +220,32 @@ function updateParticles(player, dt) {
   }
 }
 
+export function applyCollisionDamage(player, impactIntensity = 0.5, callbacks = {}) {
+  if (!player || player.finished || player.gameOver || player.dying) return;
+  const intensity = clamp(impactIntensity, 0.1, 1.0);
+  if (player.mode === 'ARCADE') {
+    const dmg = Math.max(4, Math.round(intensity * 28));
+    player.health = Math.max(0, (player.health ?? 100) - dmg);
+    player.damageFlash = Math.min(1, Math.max(player.damageFlash || 0, 0.45 + intensity * 0.55));
+    player.glitchIntensity = Math.min(1, Math.max(player.glitchIntensity || 0, 0.35 + intensity * 0.65));
+    player.glitchTimer = Math.max(player.glitchTimer || 0, 1.35 + intensity * 0.85);
+    if (player.health <= 0) {
+      player.dying = true;
+      player.deathAnimTimer = 0.001;
+      player.gameOverReason = 'hp';
+      player.nitroActive = false;
+      player.speed *= 0.38;
+      player.screenShake = 1.0;
+      callbacks.onCrash?.(1.0);
+    }
+  } else {
+    // FREE mode: mild non-obstructive ~2s glitch/CA shimmer only, zero blood/Game Over!
+    player.damageFlash = 0;
+    player.glitchTimer = Math.max(player.glitchTimer || 0, 2.0);
+    player.glitchIntensity = Math.min(0.30, Math.max(player.glitchIntensity || 0, 0.16 + intensity * 0.14));
+  }
+}
+
 function applyGuardrailScrape(player, wallSide, wallX, dt, callbacks, intensity = 0.28) {
   // wallSide: -1 for left wall, +1 for right wall
   player.x = wallX;
@@ -220,6 +263,7 @@ function applyGuardrailScrape(player, wallSide, wallX, dt, callbacks, intensity 
     if (player.crashCooldown <= 0) {
       player.crashCooldown = 0.35;
       player.screenShake = Math.max(player.screenShake || 0, 0.35);
+      applyCollisionDamage(player, intensity, callbacks);
       callbacks.onCrash?.(intensity);
     }
   }
@@ -237,7 +281,35 @@ export function updatePlayer(player, input, road, dt, callbacks = {}) {
   player.driftBoostTimer = Math.max(0, (player.driftBoostTimer || 0) - dt);
   player.crashCooldown = Math.max(0, (player.crashCooldown || 0) - dt);
   player.screenShake = Math.max(0, (player.screenShake || 0) - dt * 2.8);
+  if (!player.dying) {
+    player.damageFlash = Math.max(0, (player.damageFlash || 0) - dt * 0.85);
+    player.glitchTimer = Math.max(0, (player.glitchTimer || 0) - dt);
+    if (player.glitchTimer <= 0) {
+      player.glitchIntensity = Math.max(0, (player.glitchIntensity || 0) - dt * 1.4);
+    } else if (player.mode !== 'ARCADE') {
+      player.glitchIntensity = Math.min(0.30, player.glitchIntensity || 0);
+    }
+  }
   updateParticles(player, dt);
+
+  if (player.dying) {
+    player.deathAnimTimer = (player.deathAnimTimer || 0) + dt;
+    player.speed = Math.max(0, player.speed + DECEL * 1.8 * dt);
+    player.nitroActive = false;
+    player.braking = player.speed > 120;
+    player.z += player.speed * dt;
+    player.bounce *= 0.82;
+    player.damageFlash = 1.0;
+    player.glitchIntensity = 1.0;
+    player.screenShake = clamp(1 - player.deathAnimTimer * 0.4, 0.25, 1);
+    player.rpm = Math.max(0.05, (player.speed / MAX_SPEED) * 0.4);
+    if (player.deathAnimTimer >= 1.55) {
+      player.dying = false;
+      player.gameOver = true;
+      callbacks.onGameOver?.(player);
+    }
+    return;
+  }
 
   if (player.finished || player.gameOver) {
     player.speed = Math.max(0, player.speed + DECEL * 1.2 * dt);
@@ -639,16 +711,20 @@ export function updatePlayer(player, input, road, dt, callbacks = {}) {
         player.crashCooldown = 0.45;
         player.screenShake = Math.max(player.screenShake || 0, 0.72);
         emitSparks(player, -pushDir * 20, 6, '#ffe07d');
+        applyCollisionDamage(player, 0.55, callbacks);
         callbacks.onCrash?.(0.55);
         break;
       }
     }
   }
 
-  // Advance forward
+  // Advance forward + track race telemetry (elapsed time & top speed)
   const dz = player.speed * dt;
   player.z += dz;
   player.distance += dz;
+  player.elapsedTime = (player.elapsedTime || 0) + dt;
+  const curKmh = player.speed * (215 / MAX_SPEED);
+  if (curKmh > (player.topSpeedKmh || 0)) player.topSpeedKmh = curKmh;
 
   // Periodic memory hygiene: clear heavy arrays on segments far behind camera
   if (road.cleanupBehind && ((carSeg.index & 63) === 0)) {
@@ -709,6 +785,7 @@ export function updatePlayer(player, input, road, dt, callbacks = {}) {
       player.screenShake = Math.max(player.screenShake || 0, 0.85);
       player.babrHitFlash = 1.3;
       emitSparks(player, 0, 8, '#ff9d2e');
+      applyCollisionDamage(player, 0.75, callbacks);
       callbacks.onCrash?.(0.75);
     }
   }
@@ -731,9 +808,15 @@ export function updatePlayer(player, input, road, dt, callbacks = {}) {
   const shake = player.offRoad ? 3.2 : phys.ice ? 0.95 : 0.45;
   player.bounce = (Math.random() - 0.5) * shake * Math.min(1, speedPct + 0.12) + (player.shiftKick || 0);
 
-  // Car particles (single right-side nitro exhaust tracks true right pipe on both left & right turns)
+  // Car particles (tracks true exhaust side: left for Skoda Yeti, right for CR-V/Camry/Teana!)
   if (player.nitroActive && Math.random() < 0.9) {
-    const baseExX = player.vehicleId === 'camry_xv50_us' ? 50 : player.vehicleId === 'nissan_teana_j32' ? 48 : 42;
+    const baseExX = player.vehicleId === 'skoda_yeti_5l'
+      ? -34
+      : player.vehicleId === 'camry_xv50_us'
+        ? 50
+        : player.vehicleId === 'nissan_teana_j32'
+          ? 48
+          : 42;
     emitParticle(player, {
       x: baseExX - player.steerVisual * 9.5 + (Math.random() - 0.5) * 4,
       y: 2,
@@ -804,6 +887,7 @@ export function updatePlayer(player, input, road, dt, callbacks = {}) {
     }
     if (player.mode === 'ARCADE') {
       player.time += CHECKPOINT_BONUS;
+      player.health = Math.min(player.maxHealth || 100, (player.health ?? 100) + 25);
     }
     player.score += 1000;
     player.checkpointFlash = 1.0;
@@ -820,6 +904,7 @@ export function updatePlayer(player, input, road, dt, callbacks = {}) {
       callbacks.onFinish?.(player);
     } else if (player.time <= 0) {
       player.gameOver = true;
+      player.gameOverReason = 'time';
       callbacks.onGameOver?.(player);
     }
   } else {

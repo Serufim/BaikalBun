@@ -28,7 +28,7 @@ import { FreeRoam3D } from './freeroam/index.js';
 const SETTINGS_STORAGE_KEY = 'baikal_run_settings_v1';
 const GAME_MODES = ['ARCADE', 'FREE', 'FREEROAM3D'];
 const TITLE_ROW_COUNT = 7;
-const SETTINGS_ROW_COUNT = 6;
+const SETTINGS_ROW_COUNT = 8;
 const PAUSE_ROW_COUNT = 4;
 
 const DEFAULT_SETTINGS = {
@@ -37,6 +37,8 @@ const DEFAULT_SETTINGS = {
   curvature: true,
   radioMode: 'AUTO',
   muted: false,
+  musicVolume: 1.0,
+  sfxVolume: 0.5,
   gearbox: 'AT',
   mode: 'ARCADE',
   startBiomeId: 'irkutsk',
@@ -56,6 +58,8 @@ function loadSavedSettings() {
       curvature: typeof parsed.curvature === 'boolean' ? parsed.curvature : DEFAULT_SETTINGS.curvature,
       radioMode: RADIO_MODES.includes(parsed.radioMode) ? parsed.radioMode : (parsed.radioMode === 'RETRO' ? 'AUTO' : DEFAULT_SETTINGS.radioMode),
       muted: typeof parsed.muted === 'boolean' ? parsed.muted : DEFAULT_SETTINGS.muted,
+      musicVolume: typeof parsed.musicVolume === 'number' && Number.isFinite(parsed.musicVolume) ? Math.max(0, Math.min(1, parsed.musicVolume)) : DEFAULT_SETTINGS.musicVolume,
+      sfxVolume: typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume) ? Math.max(0, Math.min(1, parsed.sfxVolume)) : DEFAULT_SETTINGS.sfxVolume,
       gearbox: parsed.gearbox === 'MT' ? 'MT' : 'AT',
       mode: GAME_MODES.includes(parsed.mode) ? parsed.mode : DEFAULT_SETTINGS.mode,
       startBiomeId: LINEAR_ROUTE.includes(parsed.startBiomeId) ? parsed.startBiomeId : DEFAULT_SETTINGS.startBiomeId,
@@ -106,6 +110,8 @@ const btnPause = document.getElementById('btn-pause');
 
 // Restore persisted settings
 const initialSettings = loadSavedSettings();
+audio.setMusicVolume(initialSettings.musicVolume);
+audio.setSfxVolume(initialSettings.sfxVolume);
 
 // Game state
 let gameState = 'TITLE'; // 'TITLE' | 'PLAYING' | 'PAUSED' | 'FINISHED' | 'GAMEOVER'
@@ -150,8 +156,10 @@ function getCurrentSettings() {
     crtMode: CRT_MODES[menuState.crtIndex] || 'ARCADE',
     scanlines: Boolean(displaySettings.scanlines),
     curvature: Boolean(displaySettings.curvature),
-    radioMode: RADIO_MODES[radioIndex] || 'RETRO',
+    radioMode: RADIO_MODES[radioIndex] || 'AUTO',
     muted: Boolean(audio.muted),
+    musicVolume: typeof audio.musicVolume === 'number' ? audio.musicVolume : 1.0,
+    sfxVolume: typeof audio.sfxVolume === 'number' ? audio.sfxVolume : 0.5,
     gearbox: menuState.gearbox,
     mode: menuState.mode,
     startBiomeId: LINEAR_ROUTE.includes(menuState.startBiomeId) ? menuState.startBiomeId : 'irkutsk',
@@ -426,9 +434,19 @@ function applySettingsRowAction(row, dir = 1) {
     cycleRadio(dir);
     audio.playShift();
   } else if (row === 4) {
-    toggleMute();
+    const next = Math.round(((audio.musicVolume ?? 1.0) + dir * 0.1) * 10) / 10;
+    audio.setMusicVolume(next > 1.0 ? 0.0 : next < 0.0 ? 1.0 : next);
+    persistSettings();
     audio.playShift();
   } else if (row === 5) {
+    const next = Math.round(((audio.sfxVolume ?? 0.5) + dir * 0.1) * 10) / 10;
+    audio.setSfxVolume(next > 1.0 ? 0.0 : next < 0.0 ? 1.0 : next);
+    persistSettings();
+    audio.playShift();
+  } else if (row === 6) {
+    toggleMute();
+    audio.playShift();
+  } else if (row === 7) {
     closeSettings();
     audio.playShift();
   }
@@ -697,7 +715,7 @@ function handleSettingsInput(inState) {
   }
 
   const dir = inState.menuRight ? 1 : inState.menuLeft ? -1 : 0;
-  if (dir !== 0 && settingsSelectedRow < 5) {
+  if (dir !== 0 && settingsSelectedRow < 7) {
     applySettingsRowAction(settingsSelectedRow, dir);
   }
   if (inState.confirm) {
@@ -912,8 +930,10 @@ function renderFrame(dt = STEP) {
         crtMode: CRT_MODES[menuState.crtIndex] || 'ARCADE',
         scanlines: Boolean(displaySettings.scanlines),
         curvature: Boolean(displaySettings.curvature),
-        radioMode: RADIO_MODES[radioIndex] || 'RETRO',
+        radioMode: RADIO_MODES[radioIndex] || 'AUTO',
         muted: Boolean(audio.muted),
+        musicVolume: typeof audio.musicVolume === 'number' ? audio.musicVolume : 1.0,
+        sfxVolume: typeof audio.sfxVolume === 'number' ? audio.sfxVolume : 0.5,
       },
       timeSec
     );
@@ -922,6 +942,33 @@ function renderFrame(dt = STEP) {
   const nitroIntensity = gameState === 'PLAYING' && !settingsOpen
     ? (activeMode === 'FREEROAM3D' ? (freeRoam.state.nitroActive ? 1.0 : 0.0) : (player.nitroActive ? 1.0 : 0.0))
     : 0.0;
+  let fx = { blood: 0, glitch: 0, staticFill: 0 };
+  if (gameState === 'PLAYING' && activeMode !== 'FREEROAM3D') {
+    if (player.mode === 'ARCADE') {
+      const hpRatio = Math.max(0, Math.min(1, (player.health ?? 100) / (player.maxHealth || 100)));
+      const lowHpBlood = hpRatio < 0.35
+        ? ((0.35 - hpRatio) / 0.35) * (0.42 + 0.18 * Math.sin(timeSec * 8))
+        : 0;
+      const blood = player.dying
+        ? 0.95
+        : Math.max(0, Math.min(1, Math.max(player.damageFlash || 0, lowHpBlood)));
+      const glitch = player.dying
+        ? 1.0
+        : Math.max(0, Math.min(1, (player.glitchIntensity || 0) + (hpRatio < 0.25 ? 0.14 : 0)));
+      const staticFill = player.dying
+        ? Math.max(0, Math.min(1, (player.deathAnimTimer || 0) / 1.35))
+        : 0;
+      fx = { blood, glitch, staticFill };
+    } else {
+      fx = {
+        blood: 0,
+        glitch: Math.max(0, Math.min(0.30, player.glitchIntensity || 0)),
+        staticFill: 0,
+      };
+    }
+  } else if (gameState === 'GAMEOVER' && player.gameOverReason === 'hp') {
+    fx = { blood: 0.28, glitch: 0.22, staticFill: 0.36 };
+  }
   if (showFps) {
     offCtx.fillStyle = 'rgba(10, 6, 22, 0.78)';
     offCtx.fillRect(10, 128, 132, 26);
@@ -931,7 +978,7 @@ function renderFrame(dt = STEP) {
     offCtx.textBaseline = 'top';
     offCtx.fillText(`FPS:${fpsDisplay.toFixed(0)} ${frameMsDisplay.toFixed(1)}ms`, 18, 134);
   }
-  crt.render(timeSec, nitroIntensity);
+  crt.render(timeSec, nitroIntensity, fx);
 }
 
 let showFps = false;
@@ -1004,7 +1051,7 @@ function setBiomeDebug(biomeId, stage = 1) {
 
 function teleportToTunnel(biomeId = 'serpentine') {
   const targetBiome = getBiome(biomeId) ? biomeId : 'serpentine';
-  const stage = targetBiome === 'irkutsk' ? 1 : targetBiome === 'retrowave' ? 4 : 2;
+  const stage = Math.max(1, LINEAR_ROUTE.indexOf(targetBiome) + 1);
   setBiomeDebug(targetBiome, stage);
 
   const tIdx = typeof road.findNextTunnelSegmentIndex === 'function'
@@ -1099,9 +1146,10 @@ if (typeof window !== 'undefined' && window.location && window.location.search) 
   } else {
     const rawBiome = (qs.get('biome') || '').toLowerCase();
     const qBiome = rawBiome === 'bokhan' ? 'taiga' : rawBiome;
-    if (qBiome) {
-      startRace({ mode: 'FREE' });
-      setBiomeDebug(qBiome, qBiome === 'irkutsk' ? 1 : 2);
+    const raceMode = qMode === 'arcade' ? 'ARCADE' : 'FREE';
+    if (qBiome || qMode === 'arcade') {
+      startRace({ mode: raceMode });
+      if (qBiome) setBiomeDebug(qBiome, qBiome === 'irkutsk' ? 1 : 2);
     }
   }
   const qTunnel = qs.get('tunnel');
@@ -1145,10 +1193,30 @@ if (typeof window !== 'undefined' && window.location && window.location.search) 
     } else if (rawSeg === 'yurt') {
       const found = road.segments.findIndex((s) => s && s.buildings3D && s.buildings3D.some((b) => b.type === 'yurt_3d'));
       idx = found >= 0 ? Math.max(0, found - 18) : 0;
+    } else if (rawSeg === 'khuzhir') {
+      const found = road.segments.findIndex((s) => s && s.sprites && s.sprites.some((sp) => sp.key === 'sign_khuzhir'));
+      const fallback = road.segments.findIndex((s) => s && s.biomeId === 'olkhon' && s.buildings3D && s.buildings3D.some((b) => b.type === 'yurt_3d'));
+      idx = found >= 0 ? Math.max(0, found - 16) : (fallback >= 0 ? Math.max(0, fallback - 18) : 0);
+    } else if (rawSeg === 'tents' || rawSeg === 'ice_tents') {
+      const found = road.segments.findIndex((s) => s && s.buildings3D && s.buildings3D.some((b) => b.type === 'ice_tent_3d'));
+      idx = found >= 0 ? Math.max(0, found - 18) : 0;
+    } else if (rawSeg === 'icetown' || rawSeg === 'ice_town') {
+      const found = road.segments.findIndex((s) => s && s.buildings3D && s.buildings3D.some((b) => b.type === 'ice_izba_3d'));
+      idx = found >= 0 ? Math.max(0, found - 18) : 0;
+    } else if (rawSeg === 'kiosk') {
+      const found = road.segments.findIndex((s) => s && s.buildings3D && s.buildings3D.some((b) => b.type === 'kiosk_3d'));
+      idx = found >= 0 ? Math.max(0, found - 18) : 0;
+    } else if (rawSeg === 'synth' || rawSeg === 'city3d') {
+      const found = road.segments.findIndex((s) => s && s.buildings3D && s.buildings3D.some((b) => b.type && (b.type.startsWith('retro_') || b.type.startsWith('vapor_'))));
+      idx = found >= 0 ? Math.max(0, found - 22) : 0;
+    } else if (rawSeg === 'tunnel') {
+      const found = road.segments.findIndex((s) => s && s.tunnel && s.tunnel.entrance);
+      idx = found >= 0 ? Math.max(0, found - 32) : 0;
     } else if (rawSeg === 'village') {
       const found = road.segments.findIndex((s) => s && s.villageFenceLeft);
+      const fallbackHouse = road.segments.findIndex((s) => s && s.buildings3D && s.buildings3D.some((b) => b.type === 'wooden_izba_3d' || b.type === 'irkutsk_terem_2f'));
       const fallback = road.segments.findIndex((s) => s && s.isClearing && s.buildings3D && s.buildings3D.length > 0);
-      idx = found >= 0 ? Math.max(0, found - 12) : (fallback >= 0 ? Math.max(0, fallback - 22) : 0);
+      idx = found >= 0 ? Math.max(0, found - 12) : (fallbackHouse >= 0 ? Math.max(0, fallbackHouse - 14) : (fallback >= 0 ? Math.max(0, fallback - 22) : 0));
     } else if (rawSeg === 'baikalskaya') {
       const found = road.segments.findIndex((s) => s && s.sprites && s.sprites.some((sp) => sp.key === 'sign_baikalskaya'));
       idx = found >= 0 ? Math.max(0, found - 22) : 0;
@@ -1178,6 +1246,42 @@ if (typeof window !== 'undefined' && window.location && window.location.search) 
       player.lockedPitchIndex = Math.max(-2, Math.min(2, pv));
       player.speed = 0;
     }
+  }
+  const qHp = qs.get('hp');
+  if (qHp !== null) {
+    const hv = parseInt(qHp, 10);
+    if (Number.isFinite(hv)) player.health = Math.max(0, Math.min(player.maxHealth || 100, hv));
+  }
+  const qTestFx = (qs.get('testfx') || '').toLowerCase();
+  if (qTestFx === 'hit') {
+    player.mode = 'ARCADE';
+    player.health = 28;
+    player.damageFlash = 0.92;
+    player.glitchIntensity = 0.72;
+    player.glitchTimer = 10.0;
+  } else if (qTestFx === 'freehit') {
+    player.mode = 'FREE';
+    player.damageFlash = 0;
+    player.glitchIntensity = 0.28;
+    player.glitchTimer = 2.0;
+  } else if (qTestFx === 'dying') {
+    player.mode = 'ARCADE';
+    player.health = 0;
+    player.dying = true;
+    player.deathAnimTimer = 0.05;
+    player.gameOverReason = 'hp';
+    player.damageFlash = 1.0;
+    player.glitchIntensity = 1.0;
+  } else if (qTestFx === 'finish') {
+    player.mode = 'ARCADE';
+    player.finished = true;
+    player.elapsedTime = 143.7;
+    player.distance = (143.7 * 138) / (215 / 13800);
+    player.topSpeedKmh = 214;
+    player.nearMissCount = 19;
+    player.score = 48250;
+    player.visitedBiomes = ['irkutsk', 'taiga', 'baikal_coast', 'olkhon', 'baikal_ice'];
+    gameState = 'FINISHED';
   }
 }
 

@@ -6,6 +6,7 @@ import {
   NITRO_MAX,
   TRAFFIC_SEGMENTS_PER_CAR,
 } from '../config.js';
+import { applyCollisionDamage } from './physics.js';
 
 const BIOME_TRAFFIC_POOLS = {
   irkutsk: [
@@ -325,6 +326,7 @@ export function updateTraffic(road, player, dt, callbacks = {}) {
         car.z = playerCarZ - SEGMENT_LENGTH * 0.55;
         player.screenShake = Math.max(player.screenShake || 0, 0.92);
         emitCollisionSparks(player, -pushDir * 24, 9);
+        applyCollisionDamage(player, 0.88, callbacks);
         callbacks.onCrash?.(0.88);
         car.hitCooldown = 0.7;
       } else {
@@ -335,6 +337,7 @@ export function updateTraffic(road, player, dt, callbacks = {}) {
           player.speed = Math.max(car.speed * 0.78, player.speed * 0.62);
           player.screenShake = Math.max(player.screenShake || 0, 0.8);
           emitCollisionSparks(player, 0, 7);
+          applyCollisionDamage(player, 0.72, callbacks);
           callbacks.onCrash?.(0.72);
         } else {
           const pushDir = dx === 0 ? (player.x >= 0 ? -1 : 1) : Math.sign(dx);
@@ -345,6 +348,7 @@ export function updateTraffic(road, player, dt, callbacks = {}) {
           car.targetOffset -= pushDir * 0.12;
           player.screenShake = Math.max(player.screenShake || 0, 0.45);
           emitCollisionSparks(player, -pushDir * 22, 5);
+          applyCollisionDamage(player, 0.45, callbacks);
           callbacks.onCrash?.(0.45);
         }
         car.hitCooldown = 0.5;
@@ -368,6 +372,7 @@ export function updateTraffic(road, player, dt, callbacks = {}) {
         : player.speed > car.speed + MAX_SPEED * 0.12;
       if (!player.offRoad && Math.abs(dx) < closeThreshold && fastEnough) {
         car.nearMissed = true;
+        player.nearMissCount = (player.nearMissCount || 0) + 1;
         if (car.oncoming) {
           player.nitro = Math.min(NITRO_MAX, player.nitro + 18);
           player.score += 400;

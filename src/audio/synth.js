@@ -20,6 +20,8 @@ export class AudioEngine {
     this.ctx = null;
     this.unlocked = false;
     this.muted = false;
+    this.musicVolume = 1.0;
+    this.sfxVolume = 0.50;
     this.radioMode = 'AUTO';
     this.activeBiomeId = 'irkutsk';
     this.midiPlayer = null;
@@ -84,11 +86,11 @@ export class AudioEngine {
     this.masterGain.connect(ctx.destination);
 
     this.sfxGain = ctx.createGain();
-    this.sfxGain.gain.setValueAtTime(0.85, now);
+    this.sfxGain.gain.setValueAtTime(0.84 * this.sfxVolume, now);
     this.sfxGain.connect(this.masterGain);
 
     this.musicGain = ctx.createGain();
-    this.musicGain.gain.setValueAtTime(0.32, now);
+    this.musicGain.gain.setValueAtTime(0.84 * this.musicVolume, now);
     this.musicGain.connect(this.masterGain);
 
     this.noiseBuffer = createNoiseBuffer(ctx, 2.0);
@@ -202,7 +204,7 @@ export class AudioEngine {
       0.04
     );
     const shiftVolMult = player.shiftTimer > 0 ? 0.72 : 1.0;
-    const targetEngVol = (0.045 + speedRatio * 0.07 + (player.nitroActive ? 0.025 : 0)) * shiftVolMult;
+    const targetEngVol = (0.045 + speedRatio * 0.07 + (player.nitroActive ? 0.025 : 0)) * shiftVolMult * 0.76;
     this.engineGain.gain.setTargetAtTime(targetEngVol, now, 0.045);
 
     // Tire / Ice screech (OutRunners squeal intensifies smoothly with driftAngle)
@@ -228,7 +230,7 @@ export class AudioEngine {
     this.screechGain.gain.setTargetAtTime(screechVol, now, 0.04);
 
     // Nitro whoosh
-    const nTarget = player.nitroActive ? 0.14 : 0;
+    const nTarget = player.nitroActive ? 0.085 : 0;
     this.nitroGain.gain.setTargetAtTime(nTarget, now, 0.05);
     this.nitroFilter.frequency.setTargetAtTime(
       player.nitroActive ? 900 + speedRatio * 1400 : 500,
@@ -240,7 +242,7 @@ export class AudioEngine {
       now,
       0.08
     );
-    this.nitroWhistleGain.gain.setTargetAtTime(player.nitroActive ? 0.032 : 0, now, 0.05);
+    this.nitroWhistleGain.gain.setTargetAtTime(player.nitroActive ? 0.022 : 0, now, 0.05);
 
     void dt;
   }
@@ -465,7 +467,7 @@ export class AudioEngine {
     this.customUrl = URL.createObjectURL(file);
     const el = new Audio(this.customUrl);
     el.loop = true;
-    el.volume = 0.55;
+    el.volume = Math.max(0, Math.min(1, this.musicVolume));
     el.muted = this.muted;
     this.customAudio = el;
     this.hasCustomTrack = true;
@@ -474,6 +476,27 @@ export class AudioEngine {
     if (this.unlocked && !this.muted) {
       el.play().catch(() => {});
     }
+  }
+
+  setMusicVolume(v) {
+    const val = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 1.0));
+    this.musicVolume = val;
+    if (this.ctx && this.musicGain) {
+      this.musicGain.gain.setTargetAtTime(0.84 * val, this.ctx.currentTime, 0.02);
+    }
+    if (this.customAudio) {
+      this.customAudio.volume = val;
+    }
+    return this.musicVolume;
+  }
+
+  setSfxVolume(v) {
+    const val = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0.5));
+    this.sfxVolume = val;
+    if (this.ctx && this.sfxGain) {
+      this.sfxGain.gain.setTargetAtTime(0.84 * val, this.ctx.currentTime, 0.02);
+    }
+    return this.sfxVolume;
   }
 
   toggleMute() {

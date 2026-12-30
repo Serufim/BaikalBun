@@ -18,21 +18,19 @@ const FALLBACK_TUNNELS = {
     { atRatio: 0.40, length: 6, style: 'moscow_gates', name: 'МОСКОВСКИЕ ВОРОТА' },
   ],
   serpentine: [
-    { atRatio: 0.14, length: 48, style: 'concrete', name: 'КУЛТУКСКИЙ ТОННЕЛЬ' },
-    { atRatio: 0.32, length: 50, style: 'stone', name: 'СЛЮДЯНСКИЙ ТОННЕЛЬ' },
-    { atRatio: 0.50, length: 54, style: 'concrete', name: 'ГОРНАЯ ГАЛЕРЕЯ' },
-    { atRatio: 0.68, length: 52, style: 'stone', name: 'ТОННЕЛЬ ХАМАР-ДАБАН' },
-    { atRatio: 0.85, length: 48, style: 'concrete', name: 'ПЕРЕВАЛЬНЫЙ ТОННЕЛЬ' },
+    { atRatio: 0.14, length: 260, style: 'concrete', name: 'КУЛТУКСКИЙ ТОННЕЛЬ' },
+    { atRatio: 0.42, length: 320, style: 'stone', name: 'СЛЮДЯНСКИЙ ТОННЕЛЬ' },
+    { atRatio: 0.72, length: 380, style: 'concrete', name: 'ТОННЕЛЬ ХАМАР-ДАБАН' },
   ],
   taiga: [],
   baikal_coast: [
-    { atRatio: 0.62, length: 52, style: 'kbzd', windowRight: true, name: 'ГАЛЕРЕЯ КБЖД №1' },
-    { atRatio: 0.75, length: 50, style: 'kbzd', windowRight: true, name: 'ПОРТОВАЯ ГАЛЕРЕЯ' },
-    { atRatio: 0.88, length: 54, style: 'kbzd', windowRight: true, name: 'КБЖД • УТЁС БАРАНУС' },
+    { atRatio: 0.61, length: 240, style: 'kbzd', windowRight: true, name: 'ГАЛЕРЕЯ КБЖД №1' },
+    { atRatio: 0.74, length: 320, style: 'kbzd', windowRight: true, name: 'ПОРТОВАЯ ГАЛЕРЕЯ' },
+    { atRatio: 0.88, length: 460, style: 'kbzd', windowRight: true, name: 'КБЖД • УТЁС БАРАНУС' },
   ],
   retrowave: [
-    { atRatio: 0.33, length: 48, style: 'neon', name: 'CYBER GRID TUNNEL' },
-    { atRatio: 0.70, length: 50, style: 'neon', name: 'SYNTHWAVE PORTAL' },
+    { atRatio: 0.32, length: 280, style: 'neon', name: 'CYBER GRID TUNNEL' },
+    { atRatio: 0.72, length: 440, style: 'neon', name: 'SYNTHWAVE PORTAL' },
   ],
 };
 
@@ -120,24 +118,43 @@ function makeBlendedColor(biome, prevBiome, isDark, fadeT) {
  *   0.52..0.82: Soviet districts (detailed 5-story khrushchevkas w/ shops + stalinkas)
  *   0.82..1.00: outskirts (wooden houses + occasional brick)
  */
+function pickIzbaSpec(seed = 0, side = -1, span = 9) {
+  const idx = Math.abs(Math.floor(seed)) % 4;
+  if (idx === 0) {
+    return { side, span, offset: 1.82, width: 0.96, height: 2040, type: 'wooden_izba_3d', floors: 1, variant: 0, shopType: null, seed };
+  }
+  if (idx === 1) {
+    return { side, span, offset: 1.84, width: 0.98, height: 1960, type: 'izba_carved_1f', floors: 1, variant: 0, shopType: null, seed };
+  }
+  if (idx === 2) {
+    return { side, span, offset: 1.88, width: 1.02, height: 2320, type: 'irkutsk_terem_2f', floors: 2, variant: 0, shopType: null, seed };
+  }
+  return { side, span, offset: 1.90, width: 1.06, height: 2440, type: 'izba_mansion_2f', floors: 2, variant: 0, shopType: null, seed };
+}
+
 function pickIrkutskBuildingType(u) {
   const roll = Math.random();
   let kind;
   if (u < 0.28) {
-    if (roll < 0.52) kind = 'wooden_izba_3d';
-    else if (roll < 0.88) kind = 'irkutsk_terem_2f';
+    if (roll < 0.28) kind = 'wooden_izba_3d';
+    else if (roll < 0.54) kind = 'izba_carved_1f';
+    else if (roll < 0.74) kind = 'irkutsk_terem_2f';
+    else if (roll < 0.90) kind = 'izba_mansion_2f';
     else kind = 'merchant_2f';
   } else if (u < 0.52) {
-    if (roll < 0.50) kind = 'stalinka_4f';
-    else if (roll < 0.78) kind = 'merchant_2f';
+    if (roll < 0.45) kind = 'stalinka_4f';
+    else if (roll < 0.68) kind = 'merchant_2f';
+    else if (roll < 0.85) kind = 'izba_mansion_2f';
     else kind = 'irkutsk_terem_2f';
   } else if (u < 0.82) {
     if (roll < 0.42) kind = 'khrushchevka_panel';
     else if (roll < 0.72) kind = 'khrushchevka_brick';
     else kind = 'stalinka_4f';
   } else {
-    if (roll < 0.52) kind = 'wooden_izba_3d';
-    else if (roll < 0.78) kind = 'irkutsk_terem_2f';
+    if (roll < 0.26) kind = 'wooden_izba_3d';
+    else if (roll < 0.50) kind = 'izba_carved_1f';
+    else if (roll < 0.68) kind = 'irkutsk_terem_2f';
+    else if (roll < 0.82) kind = 'izba_mansion_2f';
     else kind = 'khrushchevka_brick';
   }
 
@@ -170,12 +187,13 @@ function pickIrkutskBuildingType(u) {
       shopType: null,
     };
   }
-  if (kind === 'irkutsk_terem_2f') {
+  if (kind === 'irkutsk_terem_2f' || kind === 'izba_mansion_2f') {
+    const isMansion = kind === 'izba_mansion_2f';
     return {
       type: kind,
       floors: 2,
-      height: 2250 + ((Math.random() * 340) | 0),
-      width: 1.02 + Math.random() * 0.14,
+      height: (isMansion ? 2360 : 2250) + ((Math.random() * 340) | 0),
+      width: (isMansion ? 1.06 : 1.02) + Math.random() * 0.14,
       offset: 1.62 + Math.random() * 0.16,
       span: 7 + ((Math.random() * 3) | 0),
       variant: 0,
@@ -195,7 +213,7 @@ function pickIrkutskBuildingType(u) {
     };
   }
   return {
-    type: 'wooden_izba_3d',
+    type: kind === 'izba_carved_1f' ? 'izba_carved_1f' : 'wooden_izba_3d',
     floors: 1,
     height: 1950 + ((Math.random() * 320) | 0),
     width: 0.94 + Math.random() * 0.14,
@@ -409,7 +427,7 @@ export class Road {
     for (let ti = 0; ti < tunnelDefs.length; ti++) {
       const t = tunnelDefs[ti];
       const minTunnelLen = t.style === 'moscow_gates' ? 5 : 10;
-      const len = Math.max(minTunnelLen, Math.min(64, Math.floor(t.length ?? 48)));
+      const len = Math.max(minTunnelLen, Math.min(620, Math.floor(t.length ?? 240)));
       const rawStart = startIdx + Math.floor(mainLen * (t.atRatio ?? 0.5)) - Math.floor(len * 0.5);
       const tStart = clamp(rawStart, startIdx + 36, mainEndIdx - len - 28);
       const tEnd = tStart + len - 1;
@@ -445,10 +463,15 @@ export class Road {
         seg.p1.world.y = startY + clampedDelta * p0;
         seg.p2.world.y = startY + clampedDelta * p1;
 
-        if (k < 6) {
-          seg.curve = easeInOut(entryCurve, safeTargetCurve, k / 6);
-        } else if (k >= len - 6) {
-          seg.curve = easeInOut(safeTargetCurve, exitCurve, (k - (len - 6)) / 6);
+        if (k < 10) {
+          seg.curve = easeInOut(entryCurve, safeTargetCurve, k / 10);
+        } else if (k >= len - 10) {
+          seg.curve = easeInOut(safeTargetCurve, exitCurve, (k - (len - 10)) / 10);
+        } else if (len >= 100) {
+          // Gentle sweeping S-curve inside long 200-500m tunnels!
+          const uT = (k - 10) / Math.max(1, len - 20);
+          const env = smoothstep(Math.min(1, uT / 0.12)) * smoothstep(Math.min(1, (1 - uT) / 0.12));
+          seg.curve = clamp(safeTargetCurve + Math.sin(uT * Math.PI * 2.0) * 1.25 * env, -1.65, 1.65);
         } else {
           seg.curve = safeTargetCurve;
         }
@@ -510,6 +533,93 @@ export class Road {
         }
       }
     }
+  }
+
+  _injectDriftHairpins(startIdx, mainEndIdx, biomeId) {
+    const table = {
+      irkutsk: [
+        [0.18, 0.24, 4.4],
+        [0.925, 0.968, 4.8],
+      ],
+      taiga: [
+        [0.055, 0.108, -5.0],
+        [0.192, 0.230, 5.1],
+        [0.572, 0.598, -4.7],
+        [0.790, 0.855, 5.4],
+        [0.895, 0.950, -5.2],
+      ],
+      baikal_coast: [
+        [0.08, 0.15, 5.0],
+        [0.20, 0.29, -5.2],
+        [0.562, 0.596, 4.6],
+        [0.680, 0.724, -4.9],
+      ],
+      olkhon: [
+        [0.11, 0.18, -4.9],
+        [0.28, 0.36, 5.2],
+        [0.71, 0.775, -5.0],
+        [0.83, 0.90, 5.4],
+      ],
+      baikal_ice: [
+        [0.07, 0.15, 4.0],
+        [0.41, 0.455, -3.9],
+        [0.86, 0.94, 4.2],
+      ],
+      serpentine: [
+        [0.25, 0.33, 5.6],
+        [0.54, 0.63, -5.6],
+        [0.84, 0.92, 5.5],
+      ],
+      retrowave: [
+        [0.12, 0.20, -5.2],
+        [0.49, 0.59, 5.5],
+        [0.88, 0.95, -5.0],
+      ],
+      vaporwave: [
+        [0.16, 0.24, 4.8],
+        [0.44, 0.53, -5.2],
+        [0.74, 0.83, 5.1],
+      ],
+    };
+    const specs = table[biomeId];
+    if (!specs || specs.length === 0) return [];
+
+    const biome = getBiome(biomeId);
+    const mainSpan = Math.max(1, mainEndIdx - startIdx + 1);
+    const tunnelBuffers = (biome.tunnels || []).map((t) => {
+      const lenRatio = (t.length || 120) / mainSpan;
+      return [t.atRatio - 0.015, t.atRatio + lenRatio + 0.015];
+    });
+    const inTunnelBuffer = (u) => tunnelBuffers.some(([t0, t1]) => u >= t0 && u <= t1);
+
+    const injected = [];
+    for (const [u0, u1, peakCurve] of specs) {
+      const a = Math.max(startIdx + 12, startIdx + Math.floor(mainSpan * u0));
+      const b = Math.min(mainEndIdx - 12, startIdx + Math.floor(mainSpan * u1));
+      const len = b - a;
+      if (len < 24) continue;
+      let anyWritten = false;
+      for (let k = a; k <= b; k++) {
+        const s = this.segments[k];
+        if (!s || s.tunnel || s.fork || s.isGesDam || s.datsanZone) continue;
+        const u = (k - startIdx) / mainSpan;
+        if (inTunnelBuffer(u)) continue;
+        const t = (k - a) / len;
+        const env = Math.pow(Math.sin(t * Math.PI), 0.78);
+        const target = peakCurve * env;
+        const blend = t < 0.12
+          ? smoothstep(t / 0.12)
+          : t > 0.88
+            ? smoothstep((1 - t) / 0.12)
+            : 1;
+        s.curve = lerp(s.curve, target, blend);
+        anyWritten = true;
+      }
+      if (anyWritten) {
+        injected.push({ a, b, dir: peakCurve >= 0 ? 1 : -1, peakCurve });
+      }
+    }
+    return injected;
   }
 
   _applyTerrainAndGuardrails(startIdx, mainEndIdx, biome, isFirst) {
@@ -580,8 +690,8 @@ export class Road {
         }
       } else if (id === 'baikal_coast') {
         // Lakeshore highway -> coastal village/piers -> KBZD gallery cliffs (smooth continuous opening!)
+        const inVillage = u >= 0.34 && u < 0.56;
         if (cliffSide === 'left') {
-          const inVillage = u >= 0.34 && u < 0.56;
           if (!inVillage) {
             seg.cliffLeft = true;
             const kbzdBoost = u >= 0.56 ? 0.32 : 0;
@@ -590,10 +700,20 @@ export class Road {
           }
         }
         seg.guardrailRight = true;
-        if (seg.curve > 1.6) seg.guardrailLeft = true;
+        if (inVillage) {
+          seg.guardrailLeft = false;
+        } else if (seg.curve > 1.6) {
+          seg.guardrailLeft = true;
+        }
       } else if (id === 'olkhon') {
-        if (seg.curve > 1.8) seg.guardrailLeft = true;
-        if (seg.curve < -1.8) seg.guardrailRight = true;
+        const inKhuzhir = u >= 0.46 && u <= 0.64;
+        if (!inKhuzhir) {
+          if (seg.curve > 1.8) seg.guardrailLeft = true;
+          if (seg.curve < -1.8) seg.guardrailRight = true;
+        } else {
+          seg.guardrailLeft = false;
+          seg.guardrailRight = false;
+        }
       }
     }
   }
@@ -851,7 +971,8 @@ export class Road {
     const HERO_KEYS = new Set([
       'eternal_flame', 'datsan', 'yurt', 'buryat_fence', 'babr',
       'banner_pozy', 'banner_chebureki', 'sign_ges', 'sign_irkutsk_end',
-      'sign_bokhan', 'sign_baikal_7km', 'sign_baikal_5km', 'sign_baikal_3km', 'sign_baikal_1km',
+      'sign_bokhan', 'sign_khuzhir', 'sign_baikal_7km', 'sign_baikal_5km', 'sign_baikal_3km', 'sign_baikal_1km',
+      'ice_sculpture_babr', 'ice_sculpture_nerpa', 'ice_sculpture_shaman',
     ]);
     const CLUTTER_KEYS = new Set([
       'pine', 'larch', 'birch', 'stilt_tree_1', 'stilt_tree_2',
@@ -1266,6 +1387,59 @@ export class Road {
 
       if (sidePool.length === 0) continue;
 
+      // Dense Olkhon sandy stilt-pine forest curtain (like Bokhan, outside Khuzhir & coastal nerpa stretches!)
+      if (biome.id === 'olkhon') {
+        const inKhuzhir = u >= 0.46 && u <= 0.64;
+        const inCoastalR = (u >= 0.25 && u <= 0.45) || (u >= 0.67 && u <= 0.85);
+        if (!inKhuzhir) {
+          const h1 = Math.abs(Math.sin((i + 1) * 12.9898) * 43758.5453) % 1;
+          const h2 = Math.abs(Math.sin((i + 7) * 78.233) * 43758.5453) % 1;
+          const h3 = Math.abs(Math.sin((i + 19) * 39.425) * 43758.5453) % 1;
+          if ((i + Math.floor(h1 * 3)) % 4 === 0) {
+            seg.sprites.push({
+              key: `olkhon_pine_wall_${(i + 1) % 4}`,
+              offset: -(2.85 + h2 * 1.15),
+              scale: 1.38 + h3 * 0.36,
+            });
+            if (!inCoastalR) {
+              seg.sprites.push({
+                key: `olkhon_pine_wall_${(i + 3) % 4}`,
+                offset: 2.85 + h3 * 1.15,
+                scale: 1.38 + h1 * 0.36,
+              });
+            }
+          }
+          if (i % 2 === 0 && h1 < 0.82) {
+            seg.sprites.push({
+              key: h2 < 0.5 ? 'stilt_tree_1' : 'stilt_tree_2',
+              offset: -(1.52 + h3 * 1.05),
+              scale: 1.08 + h1 * 0.32,
+            });
+            if (!inCoastalR && h3 < 0.78) {
+              seg.sprites.push({
+                key: h1 < 0.5 ? 'stilt_tree_2' : 'stilt_tree_1',
+                offset: 1.52 + h2 * 1.05,
+                scale: 1.08 + h2 * 0.32,
+              });
+            }
+          }
+          if (i % 3 === 1 && h2 < 0.74) {
+            seg.sprites.push({
+              key: h3 < 0.5 ? 'stilt_tree_1' : 'stilt_tree_2',
+              offset: -(2.65 + h1 * 1.05),
+              scale: 1.24 + h3 * 0.28,
+            });
+            if (!inCoastalR) {
+              seg.sprites.push({
+                key: h2 < 0.5 ? 'stilt_tree_2' : 'stilt_tree_1',
+                offset: 2.65 + h3 * 1.05,
+                scale: 1.24 + h1 * 0.28,
+              });
+            }
+          }
+        }
+      }
+
       const stepDensity = biome.id === 'olkhon' ? 3 : 4;
       if (i % stepDensity === 0 || (Math.random() < 0.38 && biome.id !== 'baikal_ice')) {
         const spec = pickWeighted(sidePool, sideWeight);
@@ -1634,7 +1808,18 @@ export class Road {
         s.p2.world.y = baseDatY + datHill(t1);
         s.curve = datEnv(t0) * Math.sin(t0 * Math.PI * 4.0) * 2.35;
       }
+    } else if (biomeId === 'olkhon') {
+      // Mildly level central Khuzhir steppe village (u ∈ [0.46..0.64]) so yurts & izbas sit cleanly grounded
+      const khA = startIdx + Math.floor(preMainSpan * 0.46);
+      const khB = startIdx + Math.floor(preMainSpan * 0.64);
+      this._flattenRangeC0(startIdx, mainEndIdx, khA, khB, 20, false);
+      for (let k = khA; k <= khB; k++) {
+        const s = this.segments[k];
+        if (s && Math.abs(s.curve) > 1.2) s.curve = Math.sign(s.curve) * 1.2;
+      }
     }
+
+    const driftHairpins = this._injectDriftHairpins(startIdx, mainEndIdx, biomeId);
 
     this._applyTerrainAndGuardrails(startIdx, mainEndIdx, biome, isFirst);
     this._applyTunnels(startIdx, mainEndIdx, biome);
@@ -1658,6 +1843,24 @@ export class Road {
     }
 
     this._spawnStageSprites(startIdx, mainEndIdx, biome, isFirst, buildingOcc);
+
+    // High-visibility approach & apex chevrons along every curated drift hairpin
+    for (const hp of driftHairpins) {
+      const chevKey = hp.dir > 0 ? 'chevron_right' : 'chevron_left';
+      const chevOff = hp.dir > 0 ? -1.24 : 1.24;
+      const placeChev = (idx, scale = 1.0) => {
+        if (idx < startIdx + 6 || idx > mainEndIdx - 6) return;
+        const s = this.segments[idx];
+        if (!s || s.tunnel || s.fork || s.isGesDam) return;
+        if (s.sprites.some((sp) => sp.key === chevKey)) return;
+        s.sprites.push({ key: chevKey, offset: chevOff, scale });
+      };
+      placeChev(hp.a - 16, 1.08);
+      placeChev(hp.a - 10, 1.04);
+      for (let ck = hp.a + 4; ck <= hp.b - 4; ck += 5) {
+        placeChev(ck, 1.02);
+      }
+    }
 
     // Clear right-side trees/props in a small sightline window and place authentic Russian road signs
     const clearRightSightline = (centerIdx, before = 5, after = 3) => {
@@ -1878,19 +2081,7 @@ export class Road {
           const seg = this.segments[hIdx];
           if (!seg) continue;
           for (const side of [-1, 1]) {
-            const isTerem = ((houseNum + (side > 0 ? 1 : 0)) % 3) === 0;
-            seg.buildings3D.push({
-              side,
-              span: 9,
-              offset: isTerem ? 1.88 : 1.82,
-              width: isTerem ? 1.02 : 0.96,
-              height: isTerem ? 2320 : 2040,
-              type: isTerem ? 'irkutsk_terem_2f' : 'wooden_izba_3d',
-              floors: isTerem ? 2 : 1,
-              variant: 0,
-              shopType: null,
-              seed: hIdx * 13 + (side > 0 ? 7 : 3),
-            });
+            seg.buildings3D.push(pickIzbaSpec(houseNum + (side > 0 ? 2 : 0), side, 9));
           }
           houseNum++;
         }
@@ -2000,18 +2191,7 @@ export class Road {
         }
         const cSeg = this.segments[cIdx];
         if (cSeg) {
-          cSeg.buildings3D.push({
-            side: cSide,
-            span: 8,
-            offset: 1.88,
-            width: 0.96,
-            height: 2040,
-            type: 'wooden_izba_3d',
-            floors: 1,
-            variant: 0,
-            shopType: null,
-            seed: cIdx * 17 + (cSide > 0 ? 9 : 2),
-          });
+          cSeg.buildings3D.push(pickIzbaSpec(cIdx, cSide, 8));
         }
       }
 
@@ -2111,34 +2291,21 @@ export class Road {
       }
     } else if (biomeId === 'baikal_coast') {
       // Listvyanka lakeshore village (u ∈ [0.345..0.555], cliff-free window):
-      // Authentic Irkutsk 3D wooden izbas & 2-story terems + continuous 3D wooden fences (ZERO flat house_wood sprites!)
+      // Authentic Irkutsk 3D wooden izbas & 2-story terems opened directly to the roadside (ZERO fences or guardrails!)
       const bvA = startIdx + Math.floor(mainSpan * 0.345);
       const bvB = startIdx + Math.floor(mainSpan * 0.555);
       for (let k = bvA; k <= bvB; k++) {
         const s = this.segments[k];
         if (!s) continue;
         s.sprites = s.sprites.filter((sp) => (sp.offset || 0) >= 0 || Math.abs(sp.offset || 0) >= 3.6);
-        if ((k - bvA) % 40 >= 4) {
-          s.villageFenceLeft = true;
-        }
+        s.villageFenceLeft = false;
+        s.guardrailLeft = false;
       }
       let bhNum = 0;
       for (let hIdx = bvA + 6; hIdx <= bvB - 14; hIdx += 18) {
         const hSeg = this.segments[hIdx];
         if (!hSeg) continue;
-        const isTerem = (bhNum % 3) === 0;
-        hSeg.buildings3D.push({
-          side: -1,
-          span: 9,
-          offset: isTerem ? 1.88 : 1.82,
-          width: isTerem ? 1.02 : 0.96,
-          height: isTerem ? 2320 : 2040,
-          type: isTerem ? 'irkutsk_terem_2f' : 'wooden_izba_3d',
-          floors: isTerem ? 2 : 1,
-          variant: 0,
-          shopType: null,
-          seed: hIdx * 13 + 3,
-        });
+        hSeg.buildings3D.push(pickIzbaSpec(bhNum, -1, 9));
         bhNum++;
       }
     } else if (biomeId === 'olkhon') {
@@ -2150,33 +2317,301 @@ export class Road {
           this._addSprite(k, 'nerpa_rock', 1.56 + (k % 3) * 0.10, 1.24);
         }
       }
+      // Khuzhir steppe village (u ∈ [0.46..0.64]): plenty of low 3D Buryat yurts + Irkutsk 3D izbas/terems, ZERO fences!
+      const khA = startIdx + Math.floor(mainSpan * 0.46);
+      const khB = startIdx + Math.floor(mainSpan * 0.64);
+      for (let k = khA; k <= khB; k++) {
+        const s = this.segments[k];
+        if (!s) continue;
+        s.sprites = s.sprites.filter((sp) => {
+          if (sp.key === 'sign_khuzhir') return true;
+          return Math.abs(sp.offset || 0) >= 4.2;
+        });
+        s.villageFenceLeft = false;
+        s.villageFenceRight = false;
+        s.guardrailLeft = false;
+        s.guardrailRight = false;
+        s.isClearing = true;
+      }
+      this._addSprite(khA + 4, 'sign_khuzhir', 1.28, 1.12);
+      const khPoles = ['serge_pole_blue', 'serge_pole_white', 'serge_pole_red', 'serge_pole_green', 'serge_pole_yellow'];
+      for (let p = 0; p < 5; p++) {
+        const pIdx = clamp(khA + 18 + Math.floor((p / 4) * (khB - khA - 36)), khA + 10, khB - 10);
+        this._addSprite(pIdx, khPoles[p], (p % 2 === 0 ? -1 : 1) * 1.52, 1.06);
+      }
+      // Non-overlapping front row (heavy yurt presence + izbas/terems) + outer 2nd-row yurt clusters on both sides!
+      for (const side of [-1, 1]) {
+        let cursor = khA + (side < 0 ? 14 : 20);
+        let beat = side < 0 ? 0 : 1;
+        while (cursor <= khB - 14) {
+          const s = this.segments[cursor];
+          if (!s) { cursor += 13; continue; }
+          const isHouse = (beat % 3 === 1);
+          if (isHouse) {
+            s.buildings3D.push(pickIzbaSpec(beat + (side > 0 ? 1 : 0), side, 9));
+            // Bonus second-row Buryat yurt nestled behind the izba yard
+            if (cursor + 2 <= khB - 14) {
+              this.segments[cursor + 2].buildings3D.push({
+                side,
+                span: 5,
+                offset: 3.30 + ((beat % 2) * 0.25),
+                width: 0.74,
+                wallHeight: 900,
+                coneHeight: 450,
+                height: 1350,
+                type: 'yurt_3d',
+                seed: cursor * 19 + (side > 0 ? 11 : 5),
+              });
+            }
+            cursor += 18;
+          } else if (beat % 5 === 3) {
+            // Cozy 3D Siberian village roadside kiosk ("Ларёк") along Khuzhir main street!
+            s.buildings3D.push({
+              side,
+              span: 5,
+              offset: 1.76,
+              width: 0.62,
+              height: 1520,
+              type: 'kiosk_3d',
+              seed: cursor * 7 + beat + (side > 0 ? 1 : 0),
+            });
+            cursor += 12;
+          } else {
+            // Front-row cozy octagonal Buryat yurt
+            s.buildings3D.push({
+              side,
+              span: 5,
+              offset: 1.86 + ((beat % 2) * 0.24),
+              width: 0.72 + ((beat % 2) * 0.06),
+              wallHeight: 900,
+              coneHeight: 450,
+              height: 1350,
+              type: 'yurt_3d',
+              seed: cursor * 17 + (side > 0 ? 9 : 4),
+            });
+            // Outer cluster yurt on alternating beats for dense authentic Khuzhir steppe look
+            if (beat % 2 === 0 && cursor + 4 <= khB - 14) {
+              this.segments[cursor + 4].buildings3D.push({
+                side,
+                span: 5,
+                offset: 3.12 + ((cursor % 3) * 0.20),
+                width: 0.76,
+                wallHeight: 900,
+                coneHeight: 450,
+                height: 1350,
+                type: 'yurt_3d',
+                seed: cursor * 23 + (side > 0 ? 13 : 2),
+              });
+            }
+            cursor += 13;
+          }
+          beat++;
+        }
+      }
     } else if (biomeId === 'baikal_ice') {
       // Winter Baikal SUP paddleboarders near open-water leads
       for (let k = startIdx + 55; k < mainEndIdx - 40; k += 85) {
         const side = ((k / 85) | 0) % 2 === 0 ? 1 : -1;
         this._addSprite(k, 'sup_rider', side * 1.62, 1.22);
       }
+      // 3 bustling colorful 3D ice-fishing tent villages (cube & dome tents in 2 rows on both sides!)
+      const tentColors = ['orange', 'yellow', 'blue', 'red', 'lime', 'teal'];
+      let tSeed = 0;
+      for (const [r0, r1] of [[0.18, 0.28], [0.46, 0.58], [0.74, 0.84]]) {
+        const a = startIdx + Math.floor(mainSpan * r0);
+        const b = startIdx + Math.floor(mainSpan * r1);
+        for (let k = a; k <= b; k++) {
+          const s = this.segments[k];
+          if (!s || !s.sprites.length) continue;
+          s.sprites = s.sprites.filter((sp) => sp.key !== 'ice_hummock' || Math.abs(sp.offset || 0) >= 4.4);
+        }
+        for (let k = a + 6; k <= b - 6; k += 10) {
+          const s = this.segments[k];
+          if (!s) continue;
+          for (const side of [-1, 1]) {
+            const h1 = Math.abs(Math.sin((k * 13 + tSeed * 7 + side) * 19.3) * 43758.5453) % 1;
+            const color = tentColors[(tSeed + (side > 0 ? 3 : 0)) % tentColors.length];
+            const shape = (tSeed % 2 === 0) ? 'cube' : 'dome';
+            // Front row (projection-calibrated 1.02:1 cube & 1.21:1 dome winter fishing tents!)
+            s.buildings3D.push({
+              side,
+              span: 3,
+              offset: 1.72 + h1 * 0.52,
+              width: shape === 'cube' ? 0.30 : 0.36,
+              wallHeight: shape === 'cube' ? 760 : 640,
+              roofHeight: shape === 'cube' ? 290 : 420,
+              height: shape === 'cube' ? 1050 : 1060,
+              shape,
+              color,
+              type: 'ice_tent_3d',
+              seed: k * 11 + tSeed,
+            });
+            // Outer village row every other cluster
+            if (tSeed % 2 === (side > 0 ? 0 : 1)) {
+              const color2 = tentColors[(tSeed + 2 + (side > 0 ? 1 : 0)) % tentColors.length];
+              const shape2 = shape === 'cube' ? 'dome' : 'cube';
+              s.buildings3D.push({
+                side,
+                span: 3,
+                offset: 2.85 + h1 * 0.72,
+                width: shape2 === 'cube' ? 0.31 : 0.37,
+                wallHeight: shape2 === 'cube' ? 780 : 660,
+                roofHeight: shape2 === 'cube' ? 300 : 430,
+                height: shape2 === 'cube' ? 1080 : 1090,
+                shape: shape2,
+                color: color2,
+                type: 'ice_tent_3d',
+                seed: k * 17 + tSeed + 5,
+              });
+            }
+            tSeed++;
+          }
+        }
+      }
+      // 2 dazzling Baikal Ice Town zones (u ∈ [0.30..0.40] & [0.60..0.70]):
+      // crystal 3D ice izbas, glowing columns & ice Babr / Nerpa / Shaman sculptures!
+      const iceSculpts = ['ice_sculpture_babr', 'ice_sculpture_nerpa', 'ice_sculpture_shaman'];
+      let itIdx = 0;
+      for (const [r0, r1] of [[0.30, 0.40], [0.60, 0.70]]) {
+        const a = startIdx + Math.floor(mainSpan * r0);
+        const b = startIdx + Math.floor(mainSpan * r1);
+        for (let k = a; k <= b; k++) {
+          const s = this.segments[k];
+          if (!s || !s.sprites.length) continue;
+          s.sprites = s.sprites.filter((sp) => sp.key !== 'ice_hummock' || Math.abs(sp.offset || 0) >= 4.5);
+        }
+        // Luminous crystal ice columns lining both sides of the Ice Town boulevard
+        for (let k = a + 4; k <= b - 4; k += 14) {
+          const s = this.segments[k];
+          if (!s) continue;
+          for (const side of [-1, 1]) {
+            s.buildings3D.push({
+              side,
+              span: 2,
+              offset: 1.58,
+              width: 0.28,
+              height: 2250 + ((itIdx % 3) * 140),
+              type: 'ice_column_3d',
+              seed: k * 7 + (side > 0 ? 2 : 1),
+            });
+          }
+          itIdx++;
+        }
+        // Crystal 3D ice izbas staggered behind the columns + glowing ice sculptures between!
+        for (let k = a + 10; k <= b - 12; k += 22) {
+          const s = this.segments[k];
+          if (!s) continue;
+          for (const side of [-1, 1]) {
+            s.buildings3D.push({
+              side,
+              span: 8,
+              offset: 2.15,
+              width: 0.94,
+              height: 2150 + ((itIdx % 2) * 320),
+              type: 'ice_izba_3d',
+              seed: k * 13 + (side > 0 ? 5 : 1),
+            });
+          }
+          const scKey = iceSculpts[itIdx % iceSculpts.length];
+          const scSide = itIdx % 2 === 0 ? -1 : 1;
+          this._addSprite(k + 11, scKey, scSide * 1.78, 1.38);
+          this._addSprite(k + 11, iceSculpts[(itIdx + 1) % iceSculpts.length], -scSide * 1.78, 1.38);
+          itIdx++;
+        }
+      }
+    } else if (biomeId === 'retrowave') {
+      // 2-echelon 3D neon skyline outside the 2 long cyber tunnels + glowing retro billboards!
+      let rStep = 0;
+      for (let k = startIdx + 24; k <= mainEndIdx - 28; k += 22) {
+        const s = this.segments[k];
+        if (!s || s.tunnel) continue;
+        // Skip right next to tunnel portals so headwalls stay crisp
+        let nearT = false;
+        for (let d = -12; d <= 14; d++) {
+          const ns = this.segments[k + d];
+          if (ns && ns.tunnel) { nearT = true; break; }
+        }
+        if (nearT) continue;
+        for (const side of [-1, 1]) {
+          // Background towering skyscraper pushed first
+          s.buildings3D.push({
+            side,
+            span: 10,
+            offset: 3.45 + (rStep % 3) * 0.22,
+            width: 1.24,
+            height: 5200 + ((rStep * 317 + (side > 0 ? 400 : 0)) % 1500),
+            type: 'retro_tower_3d',
+            seed: k * 13 + (side > 0 ? 5 : 1),
+          });
+          // Front Art-Deco arcade/hotel or mid tower
+          const isTower = (rStep + (side > 0 ? 1 : 0)) % 2 === 0;
+          s.buildings3D.push({
+            side,
+            span: isTower ? 9 : 10,
+            offset: 2.02 + (rStep % 2) * 0.14,
+            width: isTower ? 1.04 : 1.18,
+            height: isTower ? (4100 + (rStep % 3) * 550) : (3200 + (rStep % 2) * 450),
+            type: isTower ? 'retro_tower_3d' : 'retro_arcade_3d',
+            seed: k * 19 + (side > 0 ? 9 : 3),
+          });
+        }
+        if (rStep % 3 === 1) {
+          this._addSprite(k, 'retro_billboard', (rStep % 2 === 0 ? -1 : 1) * 1.56, 1.05);
+        }
+        rStep++;
+      }
+    } else if (biomeId === 'vaporwave') {
+      // Left-side pastel marble Vaporwave plazas & classical atriums overlooking the purple sea on the right!
+      let vStep = 0;
+      for (let k = startIdx + 24; k <= mainEndIdx - 28; k += 24) {
+        const s = this.segments[k];
+        if (!s || s.tunnel) continue;
+        // Background pastel mall/tower
+        s.buildings3D.push({
+          side: -1,
+          span: 10,
+          offset: 3.35 + (vStep % 2) * 0.28,
+          width: 1.24,
+          height: 4100 + ((vStep * 271) % 1200),
+          type: vStep % 2 === 0 ? 'vapor_plaza_3d' : 'vapor_atrium_3d',
+          seed: k * 17 + 1,
+        });
+        // Front classical atrium / marble plaza
+        s.buildings3D.push({
+          side: -1,
+          span: 9,
+          offset: 2.00 + (vStep % 2) * 0.16,
+          width: 1.08,
+          height: vStep % 2 === 0 ? 2900 : 3400,
+          type: vStep % 2 === 0 ? 'vapor_atrium_3d' : 'vapor_plaza_3d',
+          seed: k * 23 + 4,
+        });
+        vStep++;
+      }
+    }
+
+    // Hygiene pass: suppress overlapping white highway guardrails wherever 3D fences or Khurde galleries stand!
+    for (let k = startIdx; k <= mainEndIdx; k++) {
+      const s = this.segments[k];
+      if (!s) continue;
+      if (s.villageFenceLeft || s.cityFenceLeft || s.khurdeLeft) {
+        for (let d = -2; d <= 2; d++) {
+          const n = this.segments[k + d];
+          if (n) n.guardrailLeft = false;
+        }
+      }
+      if (s.villageFenceRight || s.cityFenceRight || s.khurdeRight) {
+        for (let d = -2; d <= 2; d++) {
+          const n = this.segments[k + d];
+          if (n) n.guardrailRight = false;
+        }
+      }
     }
 
     // Universal post-pass sanitizer: NO trees/land props in water, clean clearings for hero landmarks, clean GES dam!
     this._sanitizeTrackProps(startIdx, mainEndIdx, biome);
 
-    // Road N2O pickup canisters (skip tunnels & intro)
-    const pickupLanes = [-0.62, 0.0, 0.62];
-    let pCursor = startIdx + 32;
-    let pIdx = 0;
-    while (pCursor < mainEndIdx - 28) {
-      const pSeg = this.segments[pCursor];
-      if (pSeg && !pSeg.tunnel && !pSeg.fork) {
-        pSeg.pickup = {
-          type: 'nitro',
-          offset: pickupLanes[(pIdx + stageNum) % pickupLanes.length],
-          collected: false,
-        };
-        pIdx++;
-      }
-      pCursor += 58 + ((pIdx * 17) % 20);
-    }
+    // Road N2O pickup canisters intentionally removed — N2O is earned via drifting & near-misses!
 
     // Crossing Babrs on Bokhan / Taiga forest road (penalty & end-screen counter!)
     if (isTaiga) {

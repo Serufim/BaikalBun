@@ -4,7 +4,7 @@
 
 export const DEFAULT_VEHICLE_ID = 'crv_re';
 
-export const VEHICLE_IDS = ['crv_re', 'camry_xv50_us', 'nissan_teana_j32'];
+export const VEHICLE_IDS = ['crv_re', 'camry_xv50_us', 'nissan_teana_j32', 'skoda_yeti_5l'];
 
 export const VEHICLES = {
   crv_re: {
@@ -134,6 +134,48 @@ export const VEHICLES = {
       ice: 3,
     },
   },
+  skoda_yeti_5l: {
+    id: 'skoda_yeti_5l',
+    name: 'SKODA YETI 1.8',
+    shortName: 'YETI 4x4',
+    engineLabel: '1.8 TSI • 6-DSG • 4x4',
+    subtitle: 'SKODA YETI 5L  •  1.8 TSI DSG 4x4  •  STORM BLUE',
+    colorName: 'Storm Blue Metallic',
+    accentColor: '#4fa8ff',
+    plateText: 'K.Bear',
+    spriteKeyPrefix: 'yeti',
+    renderRefDenom: 234, // tall boxy SUV crossover proportions matching CR-V III
+    physics: {
+      maxSpeedMult: 1.07,
+      accelMult: 1.08,
+      brakeMult: 1.05,
+      gripMult: 1.06,
+      offRoadLimitMult: 1.08,
+      iceGripMult: 1.12,
+      centrifugalMult: 0.94,
+    },
+    drivetrain: {
+      displacementL: 1.8,
+      peakTorqueNm: 250,
+      peakPowerHp: 152,
+      curbWeightKg: 1545,
+      gearCount: 6,
+      gearTopSpeedRatios: [0.21, 0.37, 0.53, 0.69, 0.85, 1.0],
+      gearAccelMultipliers: [1.62, 1.38, 1.20, 1.05, 0.92, 0.80],
+      shiftCutSec: 0.06,
+      // 7 samples across rpmNorm 0..1: flat EA888 1.8 TSI turbo torque plateau
+      torqueCurve: [0.84, 0.98, 1.05, 1.05, 1.02, 0.95, 0.85],
+    },
+    audio: {
+      baseFreqMult: 1.06,
+    },
+    stats: {
+      speed: 4,
+      accel: 5,
+      grip: 5,
+      ice: 5,
+    },
+  },
 };
 
 const VEHICLE_ALIASES = {
@@ -149,6 +191,12 @@ const VEHICLE_ALIASES = {
   j32: 'nissan_teana_j32',
   deputat: 'nissan_teana_j32',
   nissan_teana_j32: 'nissan_teana_j32',
+  yeti: 'skoda_yeti_5l',
+  skoda: 'skoda_yeti_5l',
+  skoda_yeti: 'skoda_yeti_5l',
+  skoda_yeti_5l: 'skoda_yeti_5l',
+  kbear: 'skoda_yeti_5l',
+  'k.bear': 'skoda_yeti_5l',
 };
 
 export function normalizeVehicleId(raw) {

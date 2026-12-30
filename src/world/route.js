@@ -4,15 +4,12 @@ export const LINEAR_ROUTE = [
   'baikal_coast',
   'olkhon',
   'baikal_ice',
-  'retrowave',
-  'vaporwave',
 ];
 
 export const ROUTE_PYRAMID = [
   ['irkutsk'],
   ['taiga', 'baikal_coast'],
   ['olkhon', 'baikal_ice'],
-  ['retrowave', 'vaporwave'],
 ];
 
 export const ROUTE_GRAPH = {
@@ -20,9 +17,7 @@ export const ROUTE_GRAPH = {
   taiga: { left: 'baikal_coast', right: 'baikal_coast' },
   baikal_coast: { left: 'olkhon', right: 'olkhon' },
   olkhon: { left: 'baikal_ice', right: 'baikal_ice' },
-  baikal_ice: { left: 'retrowave', right: 'retrowave' },
-  retrowave: { left: 'vaporwave', right: 'vaporwave' },
-  vaporwave: { left: 'irkutsk', right: 'irkutsk' },
+  baikal_ice: { left: 'irkutsk', right: 'irkutsk' },
   serpentine: { left: 'baikal_coast', right: 'baikal_coast' },
 };
 

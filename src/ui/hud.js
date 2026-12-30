@@ -97,9 +97,9 @@ export class HUD {
     ctx.fillStyle = scrim;
     ctx.fillRect(0, 0, W, H);
 
-    // Chrome + violet retro logo: BAIKAL RUN
+    // Chrome + violet retro logo: BAIKALBUN
     const titleY = sx(22) + Math.round(Math.sin(timeSec * 1.8) * sx(1.5));
-    const titleText = 'BAIKAL RUN';
+    const titleText = 'BAIKALBUN';
     const titleSize = sx(36);
     ctx.font = `bold ${titleSize}px "Courier New", monospace`;
     ctx.textAlign = 'center';
@@ -152,7 +152,7 @@ export class HUD {
     const isFreeRoam = menuState.mode === 'FREEROAM3D';
     const trackLabel = isFreeRoam
       ? 'PLAZA 3D'
-      : `< ${trackIdx + 1}. ${(trackBiome && (trackBiome.shortName || trackBiome.name)) || 'IRKUTSK'} >`;
+      : `< ${trackIdx + 1}. ${(trackBiome && (trackBiome.shortName || trackBiome.name)) || 'ИРКУТСК'} >`;
     const rows = [
       { label: 'CAR', value: `< ${vehicle.name} >`, valueColor: accent },
       { label: 'MODE', value: `< ${modeLabel} >`, valueColor: isFreeRoam ? '#4ef5ff' : null },
@@ -295,8 +295,18 @@ export class HUD {
         valueColor: radioMode === 'OFF' ? '#ff99b8' : '#4ef5ff',
       },
       {
-        label: 'SOUND FX',
-        value: `< ${settingsState.muted ? 'OFF' : 'ON'} >`,
+        label: 'MUSIC VOL',
+        value: `< ${Math.round((settingsState.musicVolume ?? 1.0) * 100)}% >`,
+        valueColor: (settingsState.musicVolume ?? 1.0) > 0 ? '#5effb0' : '#ff99b8',
+      },
+      {
+        label: 'SFX VOL',
+        value: `< ${Math.round((settingsState.sfxVolume ?? 0.5) * 100)}% >`,
+        valueColor: '#4ef5ff',
+      },
+      {
+        label: 'SOUND MUTE',
+        value: `< ${settingsState.muted ? 'MUTED' : 'ON'} >`,
         valueColor: settingsState.muted ? '#ff99b8' : '#5effb0',
       },
       {
@@ -308,9 +318,9 @@ export class HUD {
 
     const panelW = sx(286);
     const headerH = sx(34);
-    const rowH = sx(18);
-    const rowStep = sx(21);
-    const footerH = sx(20);
+    const rowH = sx(15.5);
+    const rowStep = sx(18);
+    const footerH = sx(18);
     const panelH = headerH + rows.length * rowStep + footerH + sx(8);
     const px = Math.round((W - panelW) / 2);
     const py = Math.round((H - panelH) / 2);
@@ -463,12 +473,13 @@ export class HUD {
     const carSegIdx = Math.floor(carZ / SEGMENT_LENGTH);
     this._ensureStageCache(road, player, carSegIdx);
 
-    // --- TOP-LEFT: TIME / CRUISE + SCORE + BIOME ---
+    // --- TOP-LEFT: TIME / CRUISE + SCORE + BIOME (+ ARCADE HP BAR) ---
+    const isArcadeMode = player.mode === 'ARCADE';
     const tlW = sx(134);
-    const tlH = sx(44);
+    const tlH = isArcadeMode ? sx(56) : sx(44);
     drawPanel(ctx, sx(8), sx(8), tlW, tlH, 'rgba(14, 6, 30, 0.74)', '#9e54cf');
 
-    if (player.mode === 'ARCADE') {
+    if (isArcadeMode) {
       const lowTime = player.time <= 10;
       const timeBlink = lowTime && Math.floor(timeSec * 6) % 2 === 0;
       drawText(ctx, 'TIME', sx(14), sx(12), sx(8), '#cbb3eb', 'left');
@@ -497,6 +508,32 @@ export class HUD {
       '#d69ef7',
       'left'
     );
+
+    if (isArcadeMode) {
+      const maxHp = player.maxHealth || 100;
+      const hpRatio = Math.max(0, Math.min(1, (player.health ?? maxHp) / maxHp));
+      const hpY = sx(51);
+      const hpBarX = sx(32);
+      const hpBarW = tlW - sx(30);
+      const hpBarH = Math.max(4, sx(6.5));
+      const lowHpBlink = hpRatio < 0.30 && Math.floor(timeSec * 9) % 2 === 0;
+      const hpCol = hpRatio > 0.55
+        ? '#3ef09c'
+        : hpRatio > 0.30
+          ? '#ffe066'
+          : (lowHpBlink ? '#ff6b81' : '#ff2e55');
+      drawText(ctx, 'HP', sx(14), hpY - sx(0.5), sx(6.8), hpRatio < 0.30 ? '#ff6b81' : '#cbb3eb', 'left', null);
+      ctx.fillStyle = '#1b0d2d';
+      ctx.fillRect(hpBarX, hpY, hpBarW, hpBarH);
+      const hpFillW = Math.round(hpBarW * hpRatio);
+      if (hpFillW > 0) {
+        ctx.fillStyle = hpCol;
+        ctx.fillRect(hpBarX, hpY, hpFillW, hpBarH);
+      }
+      ctx.strokeStyle = hpRatio < 0.30 ? '#ff2e55' : '#9e54cf';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(hpBarX + 0.5, hpY + 0.5, hpBarW - 1, hpBarH - 1);
+    }
 
     // --- TOP-RIGHT: STAGE + RADIO + STAGE PROGRESS / NEXT KM (clear of DOM #overlay-controls bar) ---
     const trW = sx(108);
@@ -678,13 +715,11 @@ export class HUD {
     ctx.stroke();
 
     const shortLabels = {
-      irkutsk: 'I',
-      taiga: 'Б',
-      baikal_coast: 'B',
-      olkhon: 'O',
-      baikal_ice: 'L',
-      retrowave: 'R',
-      vaporwave: 'V',
+      irkutsk: 'ИРК',
+      taiga: 'БОХ',
+      baikal_coast: 'БЙК',
+      olkhon: 'ОЛХ',
+      baikal_ice: 'ЛЁД',
     };
 
     route.forEach((id, idx) => {
@@ -704,7 +739,7 @@ export class HUD {
         ctx.fillStyle = '#4a3566';
         ctx.fillRect(nx - sx(2), lineY - sx(2), sx(4), sx(4));
       }
-      drawText(ctx, shortLabels[id] || '', nx, py + sx(25), sx(6), isCurrent ? '#ffe066' : '#a997c4', 'center', null);
+      drawText(ctx, shortLabels[id] || '', nx, py + sx(25), sx(5.6), isCurrent ? '#ffe066' : '#a997c4', 'center', null);
     });
   }
 
@@ -900,52 +935,70 @@ export class HUD {
     ctx.fillRect(0, 0, W, H);
 
     const won = Boolean(player.finished);
-    const panelW = sx(284);
-    const panelH = sx(152);
+    const panelW = sx(304);
+    const panelH = sx(178);
     const px = Math.round((W - panelW) / 2);
     const py = Math.round((H - panelH) / 2);
     drawPanel(ctx, px, py, panelW, panelH, 'rgba(16, 6, 34, 0.94)', won ? '#ffe066' : '#ff3fa4');
 
     drawText(
       ctx,
-      won ? 'FINISH!' : 'GAME OVER',
+      won ? 'ФИНИШ!' : 'GAME OVER',
       W / 2,
-      py + sx(12),
+      py + sx(10),
       sx(21),
       won ? '#ffe066' : '#ff3fa4',
       'center'
     );
     drawText(
       ctx,
-      won ? 'BAIKAL RUN COMPLETE' : 'TIME EXPIRED',
+      won ? 'BAIKALBUN ПРОЙДЕН!' : (player.gameOverReason === 'hp' ? 'VEHICLE WRECKED • SIGNAL LOST' : 'ВРЕМЯ ВЫШЛО'),
       W / 2,
-      py + sx(36),
+      py + sx(34),
       sx(8.5),
       won ? '#4ef5ff' : '#ffb3d1',
       'center'
     );
 
-    const km = ((player.distance || player.z || 0) * (SPEED_TO_KMH / 3600)).toFixed(1);
-    const leftX = px + sx(24);
-    const rightX = px + panelW - sx(24);
+    const kmNum = (player.distance || player.z || 0) * (SPEED_TO_KMH / 3600);
+    const km = kmNum.toFixed(1);
+    const elapsed = Math.max(0, player.elapsedTime || 0);
+    const mm = Math.floor(elapsed / 60);
+    const ss = (elapsed % 60).toFixed(1).padStart(4, '0');
+    const timeStr = `${String(mm).padStart(2, '0')}:${ss}`;
+    const avgKmh = elapsed > 0.5 ? Math.round((kmNum / elapsed) * 3600) : 0;
+    const topKmh = Math.round(player.topSpeedKmh || 0);
+    const leftX = px + sx(20);
+    const rightX = px + panelW - sx(20);
 
-    drawText(ctx, 'SCORE', leftX, py + sx(56), sx(9.5), '#c7b0e8', 'left');
-    drawText(ctx, padNum(player.score, 6), rightX, py + sx(56), sx(9.5), '#ffffff', 'right');
+    drawText(ctx, 'ВРЕМЯ ЗАЕЗДА', leftX, py + sx(52), sx(9), '#c7b0e8', 'left');
+    drawText(ctx, timeStr, rightX, py + sx(52), sx(9.5), won ? '#ffe066' : '#ffffff', 'right');
 
-    drawText(ctx, 'DISTANCE', leftX, py + sx(71), sx(9.5), '#c7b0e8', 'left');
-    drawText(ctx, `${km} KM`, rightX, py + sx(71), sx(9.5), '#4ef5ff', 'right');
+    drawText(ctx, 'СР. / МАКС. СКОРОСТЬ', leftX, py + sx(67), sx(8.5), '#c7b0e8', 'left');
+    drawText(ctx, `${avgKmh} / ${topKmh} КМ/Ч`, rightX, py + sx(67), sx(9), '#4ef5ff', 'right');
+
+    drawText(ctx, 'ДИСТАНЦИЯ', leftX, py + sx(82), sx(8.5), '#c7b0e8', 'left');
+    drawText(ctx, `${km} КМ`, rightX, py + sx(82), sx(9), '#4ef5ff', 'right');
+
+    drawText(ctx, 'СЧЁТ', leftX, py + sx(97), sx(8.5), '#c7b0e8', 'left');
+    drawText(ctx, padNum(player.score, 6), rightX, py + sx(97), sx(9), '#ffffff', 'right');
 
     const endVehicle = getVehicle(player.vehicleId);
-    drawText(ctx, 'SETUP', leftX, py + sx(86), sx(9.5), '#c7b0e8', 'left');
+    drawText(ctx, 'АВТО / РЕЖИМ', leftX, py + sx(112), sx(8.5), '#c7b0e8', 'left');
     drawText(
       ctx,
       `${endVehicle.shortName} / ${player.mode === 'FREE' ? 'FREE' : 'ARCADE'} / ${player.gearbox}`,
       rightX,
-      py + sx(86),
-      sx(9),
+      py + sx(112),
+      sx(8.5),
       '#ffe066',
       'right'
     );
+
+    const babrs = player.babrsHit || 0;
+    const nm = player.nearMissCount || 0;
+    drawText(ctx, 'ОБГОНЫ / БАБРОВ СБИТО', leftX, py + sx(127), sx(8), '#c7b0e8', 'left');
+    drawText(ctx, `${nm} / ${babrs}`, rightX, py + sx(127), sx(8.5), babrs > 0 ? '#ff5252' : '#5effb0', 'right');
 
     // Visited route summary
     const visitedNames = (player.visitedBiomes || [])
@@ -954,13 +1007,8 @@ export class HUD {
         return b && b.shortName ? b.shortName.toUpperCase() : id.toUpperCase();
       })
       .join(' > ');
-    drawText(ctx, 'ROUTE:', leftX, py + sx(102), sx(7.5), '#a997c4', 'left');
-    drawText(ctx, visitedNames.slice(0, 40), W / 2, py + sx(114), sx(7.5), '#d69ef7', 'center');
+    drawText(ctx, visitedNames.slice(0, 44), W / 2, py + sx(144), sx(7.0), '#d69ef7', 'center');
 
-    const babrs = player.babrsHit || 0;
-    drawText(ctx, 'БАБРОВ СБИТО:', leftX, py + sx(124), sx(7.5), '#a997c4', 'left');
-    drawText(ctx, String(babrs), rightX, py + sx(124), sx(8), babrs > 0 ? '#ff5252' : '#5effb0', 'right');
-
-    drawText(ctx, 'PRESS ENTER TO RACE AGAIN', W / 2, py + sx(136), sx(9), '#ffe066', 'center');
+    drawText(ctx, 'ENTER — ЕХАТЬ СНОВА', W / 2, py + sx(160), sx(9), '#ffe066', 'center');
   }
 }

@@ -15,7 +15,7 @@ export const SURFACES = {
   COBBLESTONE: { id: 'COBBLESTONE', mu: 1.04, rollDrag: 0.020, label: 'PLAZA', color: '#6b6670', uiColor: '#d9c89f' },
   GRAVEL: { id: 'GRAVEL', mu: 0.78, rollDrag: 0.032, label: 'GRAVEL', color: '#8a6b48', uiColor: '#e0a96b' },
   GRASS: { id: 'GRASS', mu: 0.68, rollDrag: 0.044, label: 'GRASS', color: '#3e5e38', uiColor: '#78d97c' },
-  ICE: { id: 'ICE', mu: 0.44, rollDrag: 0.008, label: 'BAIKAL ICE', color: '#78b8e0', uiColor: '#66eeff' },
+  ICE: { id: 'ICE', mu: 0.44, rollDrag: 0.008, label: 'ЛЁД БАЙКАЛА', color: '#78b8e0', uiColor: '#66eeff' },
 };
 
 export const RING_CENTER = { x: 0, z: -102 };
@@ -35,7 +35,7 @@ export const SPAWN_ZONES = [
   { id: 'ring', label: 'BAIKAL RING', x: 10, z: -78, yaw: 0.42 },
   { id: 'hills', label: 'BAIKALSKAYA HILLS', x: 102, z: 48, yaw: 0 },
   { id: 'gravel', label: 'BOKHAN GRAVEL', x: -102, z: 38, yaw: 0 },
-  { id: 'ice', label: 'BAIKAL ICE', x: 0, z: 128, yaw: -Math.PI * 0.5 },
+  { id: 'ice', label: 'ЛЁД БАЙКАЛА', x: 0, z: 128, yaw: -Math.PI * 0.5 },
 ];
 
 export function getSpawnZone(zoneId) {
@@ -152,7 +152,7 @@ function distToRoundedLoop(x, z, x0, x1, z0, z1, r) {
 export function getSurfaceAndZone(x, z) {
   // Zone 5: Baikal Ice Bay (South)
   if (z >= 92 && Math.abs(x) <= 118 && z <= 168) {
-    return { surface: 'ICE', zone: 'BAIKAL ICE' };
+    return { surface: 'ICE', zone: 'ЛЁД БАЙКАЛА' };
   }
   // Paved embankment ramp down to Baikal Ice Bay
   if (z >= 60 && z < 92 && Math.abs(x) <= 18) {

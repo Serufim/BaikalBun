@@ -1,7 +1,7 @@
 // High-detail 16-bit procedural pixel-art sprite atlas for BAIKAL RUN (640x360 HD pixel art)
 
 import { getVehicle } from '../vehicles.js';
-import { drawNissanTeanaJ32, registerExtraSprites, buildEternalFlameFrame } from './extra_sprites.js';
+import { drawNissanTeanaJ32, drawSkodaYeti5L, registerExtraSprites, buildEternalFlameFrame } from './extra_sprites.js';
 
 function makeCanvas(w, h) {
   const canvas = document.createElement('canvas');
@@ -4423,6 +4423,7 @@ export function createSpriteAtlas() {
     sign_irkutsk_end: drawRoadSign({ bg: '#f4f6f9', border: '#141720', textColor: '#11141c', line1: 'ИРКУТСК', strikethrough: true, w: 108, h: 100 }),
     sign_baikalskaya: drawRoadSign({ bg: '#f4f6f9', border: '#141720', textColor: '#11141c', line1: 'ул. БАЙКАЛЬСКАЯ', w: 128, h: 98 }),
     sign_bokhan: drawRoadSign({ bg: '#0d56a6', border: '#f4f7fc', textColor: '#ffffff', line1: 'БОХАН', w: 88, h: 100 }),
+    sign_khuzhir: drawRoadSign({ bg: '#f4f6f9', border: '#141720', textColor: '#11141c', line1: 'ХУЖИР', w: 92, h: 98 }),
     sign_baikal_7km: drawRoadSign({ bg: '#0d56a6', border: '#f4f7fc', textColor: '#ffffff', line1: 'БАЙКАЛ', line2: '7 км', w: 90, h: 106 }),
     sign_baikal_5km: drawRoadSign({ bg: '#0d56a6', border: '#f4f7fc', textColor: '#ffffff', line1: 'БАЙКАЛ', line2: '5 км', w: 90, h: 106 }),
     sign_baikal_3km: drawRoadSign({ bg: '#0d56a6', border: '#f4f7fc', textColor: '#ffffff', line1: 'БАЙКАЛ', line2: '3 км', w: 90, h: 106 }),
@@ -4578,8 +4579,8 @@ export function createSpriteAtlas() {
     loadPanorama(baikalSkyline, './assets/baikal_skyline_pixel.png');
     loadPanorama(olkhonSkyline, './assets/olkhon_skyline_pixel.png');
     loadSpriteInPlace(atlas.babr, './assets/babr_pixel.png', false);
-    loadSpriteInPlace(atlas.stilt_tree_1, './assets/stilt_tree_pixel.png', false);
-    loadSpriteInPlace(atlas.stilt_tree_2, './assets/stilt_tree_pixel.png', true);
+    loadSpriteInPlace(atlas.stilt_tree_1, './assets/stilt_tree_pixel.png', false, rebuildOlkhonWalls);
+    loadSpriteInPlace(atlas.stilt_tree_2, './assets/stilt_tree_pixel.png', true, rebuildOlkhonWalls);
     loadSpriteInPlace(atlas.facade_izba, './assets/facade_izba_pixel.png', false);
     loadSpriteInPlace(atlas.facade_terem, './assets/facade_terem_pixel.png', false);
     loadSpriteInPlace(atlas.facade_stalinka, './assets/facade_stalinka_pixel.png', false, (loadedTarget) => {
@@ -4745,6 +4746,258 @@ export function createSpriteAtlas() {
   }
 
   registerExtraSprites(atlas);
+  // Zero-quota procedural seamless 16-bit illustrated granite cliff textures (256x160)!
+  const bakeCliffTexture = (palette) => {
+    const W = 256, H = 160;
+    const { canvas, ctx } = makeCanvas(W, H);
+    const img = ctx.createImageData(W, H);
+    const d = img.data;
+    const hash2 = (x, y) => {
+      const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+      return s - Math.floor(s);
+    };
+    const tileNoise = (u, v, freqX, freqY) => {
+      const x = u * freqX;
+      const y = v * freqY;
+      const xi = Math.floor(x), yi = Math.floor(y);
+      const xf = x - xi, yf = y - yi;
+      const sx = xf * xf * (3 - 2 * xf), sy = yf * yf * (3 - 2 * yf);
+      const x0 = ((xi % freqX) + freqX) % freqX;
+      const x1 = (x0 + 1) % freqX;
+      const y0 = ((yi % freqY) + freqY) % freqY;
+      const y1 = (y0 + 1) % freqY;
+      const n00 = hash2(x0, y0), n10 = hash2(x1, y0);
+      const n01 = hash2(x0, y1), n11 = hash2(x1, y1);
+      return (n00 * (1 - sx) + n10 * sx) * (1 - sy) + (n01 * (1 - sx) + n11 * sx) * sy;
+    };
+    for (let y = 0; y < H; y++) {
+      const v = y / H;
+      for (let x = 0; x < W; x++) {
+        const u = x / W;
+        // Seamless diagonal rock strata + sharp angular fracture ridges + fine grain
+        const diag = (u * 2 + v * 1.15) % 1;
+        const nBig = tileNoise(u, v, 6, 4);
+        const nMed = tileNoise(u, v, 14, 10);
+        const nFine = tileNoise(u, v, 32, 20);
+        const strata = Math.sin((diag + nBig * 0.22) * Math.PI * 6);
+        const facet = Math.abs(nMed - 0.5) * 2.0;
+        let lum = 0.50 + strata * 0.16 + (0.5 - facet) * 0.26 + (nFine - 0.5) * 0.14;
+        // Crevice cracks
+        if (facet < 0.08 && nFine > 0.35) lum -= 0.22;
+        // Light Bayer 4x4 ordered dithering for authentic 16-bit grain
+        const b = (BAYER_4[y & 3][x & 3] / 16 - 0.5) * 0.11;
+        lum += b;
+        // Pick color tier from moss/top -> sunlit ochre/grey -> mid rock -> shadow crevice
+        let col = palette.dark;
+        if (v < 0.14 + nBig * 0.08) col = lum > 0.52 ? palette.mossLit : palette.mossDark;
+        else if (lum > 0.64) col = palette.lit;
+        else if (lum > 0.48) col = palette.mid;
+        else if (lum > 0.34) col = palette.shade;
+        const i = (y * W + x) * 4;
+        d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return { canvas, w: W, h: H, loaded: true };
+  };
+  atlas.tex_cliff_baikal = bakeCliffTexture({
+    lit: [158, 134, 108],
+    mid: [118, 104, 92],
+    shade: [84, 77, 72],
+    dark: [52, 48, 49],
+    mossLit: [64, 98, 56],
+    mossDark: [42, 68, 40],
+  });
+  atlas.tex_cliff_pass = bakeCliffTexture({
+    lit: [128, 126, 132],
+    mid: [92, 92, 98],
+    shade: [64, 65, 72],
+    dark: [42, 43, 49],
+    mossLit: [52, 82, 52],
+    mossDark: [36, 58, 40],
+  });
+
+  // Zero-quota Olkhon sandy stilt-pine forest wall curtain (4 variants baked from stilt_tree_1/2!)
+  const bakeOlkhonPineWall = (seed) => {
+    const W = 320, H = 148;
+    const c = makeCanvas(W, H);
+    const x = c.ctx;
+    x.imageSmoothingEnabled = false;
+    // Soft warm Olkhon sand dune hill base (zero dark taiga grass!)
+    const g = x.createLinearGradient(0, H * 0.62, 0, H);
+    g.addColorStop(0, '#c8a35a');
+    g.addColorStop(0.55, '#b68e47');
+    g.addColorStop(1, '#9c7738');
+    x.fillStyle = g;
+    x.beginPath();
+    x.moveTo(0, H);
+    for (let px = 0; px <= W; px += 16) {
+      const wave = Math.sin(px * 0.025 + seed * 1.9) * 10 + Math.cos(px * 0.058 + seed) * 5;
+      x.lineTo(px, H * 0.72 + wave);
+    }
+    x.lineTo(W, H);
+    x.closePath();
+    x.fill();
+
+    // Overlapping distant + midground stilt pine trees for dense sandy pine forest look
+    const t1 = atlas.stilt_tree_1;
+    const t2 = atlas.stilt_tree_2;
+    const count = 9;
+    for (let k = 0; k < count; k++) {
+      const rng = Math.abs(Math.sin((k + 1 + seed * 7) * 41.3) * 43758.5453) % 1;
+      const src = (k + seed) % 2 === 0 ? t1 : t2;
+      if (!src || !src.canvas || src.w < 4) continue;
+      const scale = 0.72 + rng * 0.34;
+      const dw = Math.round(src.w * scale * 0.72);
+      const dh = Math.round(H * (0.64 + rng * 0.32));
+      const dx = Math.round((k / (count - 1)) * (W - dw * 0.5) - dw * 0.22 + (rng - 0.5) * 18);
+      const dy = Math.round(H - dh - (rng * 8));
+      x.drawImage(src.canvas, dx, dy, dw, dh);
+    }
+    return { canvas: c.canvas, w: W, h: H, loaded: true };
+  };
+  for (let i = 0; i < 4; i++) {
+    atlas[`olkhon_pine_wall_${i}`] = bakeOlkhonPineWall(i);
+  }
+  const rebuildOlkhonWalls = () => {
+    if (!atlas.stilt_tree_1.loaded && !atlas.stilt_tree_2.loaded) return;
+    for (let i = 0; i < 4; i++) {
+      atlas[`olkhon_pine_wall_${i}`] = bakeOlkhonPineWall(i);
+    }
+  };
+
+  // Zero-quota 16-bit crystal Baikal Ice Town facade & sculptures (translucent turquoise-cyan + warm amber/LED uplight!)
+  const bakeIceIzbaFacade = () => {
+    const W = 160, H = 128;
+    const c = makeCanvas(W, H);
+    const x = c.ctx;
+    // Translucent cyan ice block courses
+    for (let row = 0; row < 8; row++) {
+      const y = row * 16;
+      const col = row % 2 === 0 ? '#6ad4f2' : '#56bfe3';
+      x.fillStyle = col;
+      x.fillRect(0, y, W, 16);
+      x.fillStyle = 'rgba(225, 252, 255, 0.38)';
+      x.fillRect(0, y + 1, W, 3);
+      x.fillStyle = 'rgba(24, 96, 138, 0.42)';
+      x.fillRect(0, y + 14, W, 2);
+      const off = (row % 2) * 16;
+      for (let bx = off; bx < W; bx += 32) {
+        x.fillStyle = 'rgba(22, 86, 128, 0.45)';
+        x.fillRect(bx, y, 2, 16);
+        x.fillStyle = 'rgba(235, 254, 255, 0.30)';
+        x.fillRect(bx + 2, y + 2, 3, 10);
+      }
+    }
+    // 3 arched frosted crystal windows with warm golden & electric-cyan LED uplighting
+    for (let wi = 0; wi < 3; wi++) {
+      const wx = 18 + wi * 48;
+      const wy = 42;
+      const ww = 28, wh = 54;
+      x.fillStyle = '#194d78';
+      x.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+      const wg = x.createLinearGradient(0, wy, 0, wy + wh);
+      wg.addColorStop(0, '#fff2a8');
+      wg.addColorStop(0.55, '#ffd159');
+      wg.addColorStop(1, '#5ff7ff');
+      x.fillStyle = wg;
+      x.fillRect(wx, wy, ww, wh);
+      // Window frame crossbars
+      x.fillStyle = '#c8f6ff';
+      x.fillRect(wx + ww / 2 - 1, wy, 2, wh);
+      x.fillRect(wx, wy + 22, ww, 2);
+      // Diagonal ice glint
+      x.fillStyle = 'rgba(255,255,255,0.45)';
+      x.fillRect(wx + 3, wy + 4, 4, 14);
+    }
+    // Upper carved crystal icicle fringe
+    x.fillStyle = '#e8fbff';
+    for (let ix = 0; ix < W; ix += 8) {
+      const ih = 6 + ((ix * 7) % 10);
+      x.beginPath();
+      x.moveTo(ix, 0); x.lineTo(ix + 8, 0); x.lineTo(ix + 4, ih);
+      x.closePath(); x.fill();
+    }
+    return { canvas: c.canvas, w: W, h: H, loaded: true, wallStartFrac: 0.04, wallLeftFrac: 0, wallRightFrac: 1 };
+  };
+  atlas.facade_ice_izba = bakeIceIzbaFacade();
+  atlas.endwall_ice_izba = bakeIceIzbaFacade();
+
+  const bakeIceSculpture = (kind) => {
+    const W = 96, H = 128;
+    const c = makeCanvas(W, H);
+    const x = c.ctx;
+    // Glowing stepped crystal pedestal plinth
+    const pg = x.createLinearGradient(0, 96, 0, 126);
+    pg.addColorStop(0, '#9bf2ff');
+    pg.addColorStop(1, '#2678ab');
+    x.fillStyle = '#133a5c';
+    x.fillRect(16, 96, 64, 30);
+    x.fillStyle = pg;
+    x.fillRect(18, 98, 60, 26);
+    x.fillStyle = '#ffeb99';
+    x.fillRect(24, 100, 48, 4); // warm LED uplight bar!
+    x.fillStyle = 'rgba(255,255,255,0.55)';
+    x.fillRect(18, 98, 60, 2);
+
+    // Crystal body gradient
+    const bg = x.createLinearGradient(16, 16, 80, 98);
+    bg.addColorStop(0, '#e8fbff');
+    bg.addColorStop(0.42, '#6cdcf7');
+    bg.addColorStop(1, '#1e83b8');
+    x.fillStyle = bg;
+    x.strokeStyle = '#124066';
+    x.lineWidth = 2;
+
+    if (kind === 'babr') {
+      // Mythical Siberian Ice Babr standing heroically on crystal plinth
+      x.beginPath();
+      x.moveTo(22, 96); x.lineTo(20, 62); x.lineTo(30, 48); x.lineTo(34, 30);
+      x.lineTo(44, 24); x.lineTo(54, 32); x.lineTo(66, 36); x.lineTo(78, 52);
+      x.lineTo(74, 72); x.lineTo(72, 96); x.lineTo(58, 96); x.lineTo(54, 76);
+      x.lineTo(40, 76); x.lineTo(36, 96);
+      x.closePath();
+      x.fill(); x.stroke();
+      // Ice mane & tail swirl highlight
+      x.fillStyle = 'rgba(255,255,255,0.62)';
+      x.beginPath(); x.moveTo(30, 48); x.lineTo(44, 26); x.lineTo(48, 52); x.closePath(); x.fill();
+    } else if (kind === 'nerpa') {
+      // Cute sculpted Ice Baikal Nerpa leaping over frozen wave
+      x.beginPath();
+      x.moveTo(16, 96); x.quadraticCurveTo(22, 66, 48, 60);
+      x.quadraticCurveTo(72, 54, 80, 96); x.closePath();
+      x.fill(); x.stroke();
+      x.fillStyle = '#d4f8ff';
+      x.beginPath();
+      x.ellipse(48, 52, 22, 16, -0.35, 0, Math.PI * 2);
+      x.fill(); x.stroke();
+      x.beginPath(); x.arc(34, 36, 11, 0, Math.PI * 2); x.fill(); x.stroke();
+      x.fillStyle = '#124066';
+      x.fillRect(29, 32, 3, 3);
+      x.fillRect(36, 33, 3, 3);
+    } else {
+      // Tall mystical Ice Shaman / Dragon Crystal Obelisk
+      x.beginPath();
+      x.moveTo(32, 96); x.lineTo(26, 62); x.lineTo(34, 32); x.lineTo(48, 10);
+      x.lineTo(62, 32); x.lineTo(70, 62); x.lineTo(64, 96);
+      x.closePath();
+      x.fill(); x.stroke();
+      // Glowing golden-amber carved spirit sun core inside crystal obelisk
+      const sg = x.createRadialGradient(48, 50, 2, 48, 50, 18);
+      sg.addColorStop(0, '#fff7b0');
+      sg.addColorStop(0.55, '#4ef5ff');
+      sg.addColorStop(1, 'rgba(78,245,255,0)');
+      x.fillStyle = sg;
+      x.beginPath(); x.arc(48, 50, 18, 0, Math.PI * 2); x.fill();
+      x.fillStyle = 'rgba(255,255,255,0.68)';
+      x.beginPath(); x.moveTo(48, 12); x.lineTo(38, 52); x.lineTo(48, 92); x.closePath(); x.fill();
+    }
+    return { canvas: c.canvas, w: W, h: H, loaded: true };
+  };
+  atlas.ice_sculpture_babr = bakeIceSculpture('babr');
+  atlas.ice_sculpture_nerpa = bakeIceSculpture('nerpa');
+  atlas.ice_sculpture_shaman = bakeIceSculpture('shaman');
+
   if (typeof Image !== 'undefined') {
     loadSpriteInPlace(atlas.eternal_flame_star, './assets/eternal_flame_star_pixel.png', false, (t) => {
       for (let f = 0; f < 4; f++) {
@@ -4798,6 +5051,41 @@ export function createSpriteAtlas() {
     loadSpriteInPlace(atlas.yurt, './assets/yurt_pixel.png', false, (loaded) => {
       atlas.tex_yurt_wall = cropCanvasRegion(loaded.canvas, 0.055, 0.455, 0.335, 0.935, 56, 64);
       atlas.tex_yurt_door = cropCanvasRegion(loaded.canvas, 0.355, 0.455, 0.645, 0.985, 56, 68);
+    });
+
+    // Newly sliced 2x2 Siberian Architecture Sheet (Datsan Gate, Roadside Kiosk, 2 New Irkutsk 3D Izbas!)
+    atlas.datsanGate = { canvas: makeCanvas(1, 1).canvas, w: 1, h: 1, loaded: false };
+    loadSpriteInPlace(atlas.datsanGate, './assets/datsan_gate_pixel.png', false);
+    atlas.facade_kiosk = { canvas: makeCanvas(1, 1).canvas, w: 1, h: 1, loaded: false };
+    atlas.endwall_kiosk = { canvas: makeCanvas(1, 1).canvas, w: 1, h: 1, loaded: false };
+    loadSpriteInPlace(atlas.facade_kiosk, './assets/facade_kiosk_pixel.png', false, (loaded) => {
+      atlas.endwall_kiosk = composeEndwallBays(loaded.canvas, [0.05, 0.24], [0.76, 0.95], 0.14, 0.96, 80, 140);
+    });
+    atlas.facade_izba_mansion = { canvas: makeCanvas(1, 1).canvas, w: 1, h: 1, loaded: false };
+    atlas.endwall_izba_mansion = { canvas: makeCanvas(1, 1).canvas, w: 1, h: 1, loaded: false };
+    loadSpriteInPlace(atlas.facade_izba_mansion, './assets/facade_izba_mansion_pixel.png', false, (loaded) => {
+      loaded.wallStartFrac = 0.14;
+      loaded.wallLeftFrac = 0.07;
+      loaded.wallRightFrac = 0.93;
+      const ew = composeEndwallBays(loaded.canvas, [0.36, 0.62], [0.64, 0.90], 0.14, 0.99, 112, 192);
+      ew.wallStartFrac = 0.04;
+      ew.wallLeftFrac = 0;
+      ew.wallRightFrac = 1;
+      ew.hasIntegratedRoof = false;
+      atlas.endwall_izba_mansion = ew;
+    });
+    atlas.facade_izba_carved = { canvas: makeCanvas(1, 1).canvas, w: 1, h: 1, loaded: false };
+    atlas.endwall_izba_carved = { canvas: makeCanvas(1, 1).canvas, w: 1, h: 1, loaded: false };
+    loadSpriteInPlace(atlas.facade_izba_carved, './assets/facade_izba_carved_pixel.png', false, (loaded) => {
+      loaded.wallStartFrac = 0.28;
+      loaded.wallLeftFrac = 0.08;
+      loaded.wallRightFrac = 0.92;
+      const ew = composeEndwallBays(loaded.canvas, [0.10, 0.34], [0.66, 0.90], 0.28, 0.99, 112, 134);
+      ew.wallStartFrac = 0.04;
+      ew.wallLeftFrac = 0;
+      ew.wallRightFrac = 1;
+      ew.hasIntegratedRoof = false;
+      atlas.endwall_izba_carved = ew;
     });
 
     // 1 ritual pole PNG -> 5 Tibetan-Buryat birth-year/element flag colors (0 extra Nano Banana calls!)
@@ -4902,12 +5190,14 @@ export function createSpriteAtlas() {
     loadSpriteInPlace(taigaMaster, './assets/forest_wall_taiga_pixel.png', false, rebuildForest);
     loadSpriteInPlace(greenMaster, './assets/forest_wall_green_pixel.png', false, rebuildForest);
 
-    // Load all 16 generated Nano Banana NPC traffic vehicle pairs (32 PNGs, rear + oncoming front, zero 404s!)
+    // Load all 24 generated Nano Banana NPC traffic vehicle pairs (48 PNGs, rear + oncoming front, zero 404s!)
     const generatedTrafficIds = [
       'aerocity', 'paz_ufo', 'vaz2102', 'mark2',
       'fura_ru', 'lesovoz', 'niva', 'pajero4',
       'hiace', 'transit', 'bukhanka', 'khivus',
       'lc100', 'kozel', 'daihatsu', 'corolla',
+      'istana45', 'kitt', 'delorean', 'testarossa',
+      'mustang67', 'impala67', 'vapor_merc', 'vapor_cabrio',
     ];
     for (const id of generatedTrafficIds) {
       const carKey = `car_${id}`;
@@ -4988,6 +5278,8 @@ export function createSpriteAtlas() {
         atlas[key] = drawToyotaCamryXV50(clamped, b === 1, wp, pt, vehicle.plateText);
       } else if (vehicle.id === 'nissan_teana_j32') {
         atlas[key] = drawNissanTeanaJ32(clamped, b === 1, wp, pt, vehicle.plateText);
+      } else if (vehicle.id === 'skoda_yeti_5l') {
+        atlas[key] = drawSkodaYeti5L(clamped, b === 1, wp, pt, vehicle.plateText);
       } else {
         atlas[key] = drawHondaCRV(clamped, b === 1, wp, pt, vehicle.plateText);
       }

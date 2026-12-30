@@ -36,11 +36,11 @@ export const BIOME_TO_TRACK = {
 };
 
 export const TRACK_SHORT_LABELS = {
-  IRKUTSK: 'IRK',
-  BOKHAN: 'BOK',
-  BAIKAL: 'BKL',
-  OLKHON: 'OLK',
-  ICE: 'ICE',
+  IRKUTSK: 'ИРК',
+  BOKHAN: 'БОХ',
+  BAIKAL: 'БЙК',
+  OLKHON: 'ОЛХ',
+  ICE: 'ЛЁД',
   KNIGHT: 'KITT',
   VAPOR: 'VPR',
 };
@@ -86,182 +86,256 @@ function makeScoreBuilder() {
   return api;
 }
 
-// 1. IRKUTSK — Александр Маршал «Иркутская история» (Gm, 124 BPM, 40-bar radio rock-pop anthem!)
+// 1. IRKUTSK — Driving Drift Phonk (F# Phrygian / Harmonic Minor, 130 BPM, 36 bars!)
 function buildIrkutskScore() {
   const sb = makeScoreBuilder();
 
-  const Gm   = ch(['G3', 'Bb3', 'D4']);
-  const Cm7  = ch(['C3', 'Eb3', 'G3', 'Bb3']);
-  const Eb6  = ch(['Eb3', 'G3', 'Bb3', 'C4']);
-  const D7   = ch(['D3', 'F#3', 'A3', 'C4']);
-  const G7   = ch(['G3', 'B3', 'D4', 'F4']);
+  const Fsm  = ch(['F#3', 'A3', 'C#4']);
+  const Gmaj = ch(['G3', 'B3', 'D4']);
+  const Dm   = ch(['D3', 'F3', 'A3']);
+  const Cs7  = ch(['C#3', 'F3', 'G#3', 'B3']);
+  const Bm   = ch(['B2', 'D3', 'F#3']);
 
-  const power5 = (root) => [n(root), n(root) + 7, n(root) + 12];
+  const addTrapDrums = (b, mode = 'drop', barInPhrase = 0) => {
+    if (mode === 'intro') {
+      for (let s = 0; s < 16; s++) {
+        b.drum(s * 0.25, 'hhc', s % 4 === 0 ? 0.30 : (s % 2 === 0 ? 0.19 : 0.14));
+      }
+      if (barInPhrase === 3) {
+        // Accelerating trap snare buildup into Drop A
+        b.drum(1.0, 'trapSnare', 0.45);
+        b.drum(1.5, 'trapSnare', 0.55);
+        b.drum(2.0, 'trapSnare', 0.65);
+        b.drum(2.25, 'trapSnare', 0.62);
+        b.drum(2.5, 'trapSnare', 0.72);
+        b.drum(2.75, 'trapSnare', 0.76);
+        b.drum(3.0, 'trapSnare', 0.84);
+        b.drum(3.16, 'trapSnare', 0.80);
+        b.drum(3.33, 'trapSnare', 0.88);
+        b.drum(3.5, 'trapSnare', 0.94);
+        b.drum(3.66, 'trapSnare', 0.96);
+        b.drum(3.83, 'trapSnare', 1.0);
+      } else {
+        b.drum(0, 'phonkKick', 0.72);
+        b.drum(2.0, 'trapSnare', 0.42);
+      }
+      return;
+    }
 
-  const addRockDrums = (b, fill = false, energy = 0.88, useRide = false) => {
-    b.drum(0, 'kick', 0.98 * energy);
-    b.drum(0.75, 'kick', 0.56 * energy);
-    b.drum(1.5, 'kick', 0.72 * energy);
-    b.drum(2.0, 'kick', 0.94 * energy);
-    b.drum(2.75, 'kick', 0.54 * energy);
-    b.drum(1.0, 'snare', 0.90 * energy);
-    b.drum(3.0, 'snare', 0.94 * energy);
-    b.drum(1.0, 'tamb', 0.42 * energy);
-    b.drum(3.0, 'tamb', 0.48 * energy);
-    for (let s = 0; s < 8; s++) {
-      b.drum(s * 0.5, useRide ? 'ride' : (s === 7 && energy > 0.88 ? 'hho' : 'hhc'), (s % 2 === 0 ? 0.36 : 0.26) * energy);
+    if (mode === 'riser') {
+      b.drum(0, 'phonkKick', 0.92);
+      b.drum(1.0, 'phonkKick', 0.88);
+      b.drum(2.0, 'phonkKick', 0.94);
+      b.drum(3.0, 'phonkKick', 0.96);
+      if (barInPhrase === 0) {
+        for (let s = 0; s < 8; s++) b.drum(s * 0.5, 'trapSnare', 0.42 + s * 0.05);
+        for (let s = 0; s < 16; s++) b.drum(s * 0.25, 'hhc', 0.20 + s * 0.01);
+      } else {
+        // Blistering 16th/triplet riser straight into Super Drop B
+        for (let s = 0; s < 8; s++) b.drum(s * 0.25, 'trapSnare', 0.58 + s * 0.03);
+        for (let s = 0; s < 12; s++) b.drum(2.0 + s * (2 / 12), 'trapSnare', 0.76 + s * 0.02);
+        for (let s = 0; s < 16; s++) b.drum(s * 0.25, 'hho', 0.16 + s * 0.014);
+      }
+      return;
     }
-    if (energy > 0.86) {
-      for (let s = 0; s < 16; s += 2) b.drum(s * 0.25 + 0.25, 'shaker', 0.16 * energy);
-    }
-    if (fill) {
-      b.drum(2.5, 'snare', 0.72);
-      b.drum(2.75, 'tomH', 0.82);
-      b.drum(3.0, 'tomH', 0.86);
-      b.drum(3.25, 'tomM', 0.88);
-      b.drum(3.5, 'tomL', 0.92);
-      b.drum(3.75, 'snare', 0.96);
-    }
-  };
 
-  const addBandBed = (b, chord, bassRoot, mode = 'drive') => {
-    const r = n(bassRoot);
-    // Driving 8th-note rock bass with octave pop
-    for (let s = 0; s < 8; s++) {
-      const note = s === 3 ? r + 7 : s === 6 ? r + 12 : s === 7 ? r + 10 : r;
-      b.ev(s * 0.5, 'bass', note, 0.38, s % 2 === 0 ? 0.84 : 0.62, { pan: 0 });
+    // Main driving Phonk kick pattern (syncopated drift stomp)
+    b.drum(0, 'phonkKick', 1.0);
+    b.drum(0.75, 'phonkKick', 0.86);
+    b.drum(1.5, 'phonkKick', 0.68);
+    b.drum(2.5, 'phonkKick', 0.92);
+    if (barInPhrase === 1 || barInPhrase === 3) {
+      b.drum(3.25, 'phonkKick', 0.76);
     }
-    // Wide stereo crunchy powerGuitar chugs (left)
-    const p5 = power5(bassRoot);
-    if (mode === 'wall') {
-      b.ev(0, 'powerGuitar', p5, 1.85, 0.44, { pan: -0.44 });
-      b.ev(2.0, 'powerGuitar', p5, 1.85, 0.44, { pan: -0.44 });
-      b.ev(0, 'powerGuitar', p5, 1.85, 0.32, { pan: 0.44 });
-      b.ev(2.0, 'powerGuitar', p5, 1.85, 0.32, { pan: 0.44 });
-    } else {
-      for (let s = 0; s < 8; s++) {
-        b.ev(s * 0.5, 'powerGuitar', p5, 0.34, s % 2 === 0 ? 0.38 : 0.24, { pan: -0.38 });
+    if (mode === 'super' && barInPhrase % 2 === 0) {
+      b.drum(1.75, 'phonkKick', 0.62);
+    }
+
+    // Crisp layered trap snare + clap on beat 2 & 4 (Wait: in 0..4, beats 1.0 & 3.0? Yes, 2 & 4!)
+    b.drum(1.0, 'trapSnare', 0.95);
+    b.drum(1.0, 'clap', 0.56);
+    b.drum(3.0, 'trapSnare', 0.98);
+    b.drum(3.0, 'clap', 0.60);
+    b.drum(3.5, 'trapSnare', 0.44);
+
+    // Relentless 16th / triplet trap hi-hat rolls
+    for (let s = 0; s < 16; s++) {
+      const bt = s * 0.25;
+      if (bt === 1.5 || bt === 3.5) {
+        b.drum(bt, 'hho', mode === 'super' ? 0.34 : 0.28);
+      } else {
+        b.drum(bt, 'hhc', (s % 2 === 0 ? 0.30 : 0.19) * (mode === 'super' ? 1.1 : 1.0));
       }
     }
-    // Bright hammering grand piano chords (right)
-    const pChord = chord.map((m) => m + 12);
-    for (const bt of [0, 1.0, 2.0, 3.0]) {
-      b.ev(bt, 'piano', pChord, 0.72, mode === 'wall' ? 0.38 : 0.30, { pan: 0.28 });
+    // Signature fast triplet roll on beat 1.75..2.0 or 3.75..4.0
+    if (mode === 'super' || barInPhrase % 2 === 1) {
+      b.drum(1.83, 'hhc', 0.24);
+      b.drum(1.91, 'hhc', 0.28);
     }
-    b.ev(3.5, 'piano', pChord, 0.42, 0.26, { pan: 0.28 });
-    // Hammond organ midrange glue
-    b.ev(0, 'organ', chord, 3.85, mode === 'wall' ? 0.24 : 0.16, { pan: -0.18 });
-    // Soaring pop/estrada string ensemble pad
-    if (mode !== 'tight') {
-      b.ev(0, 'strings', chord.map((m) => m + 12), 3.9, mode === 'wall' ? 0.34 : 0.22, { pan: 0.22 });
+    if (barInPhrase === 3) {
+      // Bar-4 turnaround roll
+      b.drum(3.25, 'trapSnare', 0.72);
+      b.drum(3.5, 'trapSnare', 0.80);
+      b.drum(3.66, 'trapSnare', 0.86);
+      b.drum(3.83, 'trapSnare', 0.94);
     }
   };
 
-  // ── INTRO (8 bars): Gm | Cm7 | Eb6 | D7 x2 — heroic roaring brass fanfare!
-  const introProg = [
-    [Gm,  'G2',  [[0, 'G4', 0.75], [0.75, 'Bb4', 0.5], [1.25, 'D5', 1.25], [2.5, 'G5', 1.3]]],
-    [Cm7, 'C3',  [[0, 'Eb5', 0.75], [0.75, 'D5', 0.5], [1.25, 'C5', 1.0], [2.25, 'G4', 1.5]]],
-    [Eb6, 'Eb2', [[0, 'Bb4', 0.75], [0.75, 'C5', 0.5], [1.25, 'Eb5', 1.0], [2.25, 'G5', 1.5]]],
-    [D7,  'D2',  [[0, 'F#5', 0.75], [0.75, 'D5', 0.5], [1.25, 'A4', 1.0], [2.5, 'C5', 0.65], [3.25, 'D5', 0.65]]],
+  // Classic hypnotic 4-bar F# Phrygian drift phonk cowbell hook
+  const hookPatterns = [
+    [[0, 'F#5', 0.35], [0.5, 'F#5', 0.25], [0.75, 'G5', 0.35], [1.25, 'A5', 0.4], [1.75, 'F#5', 0.25], [2.0, 'C#5', 0.4], [2.5, 'G5', 0.35], [3.0, 'F#5', 0.35], [3.5, 'D5', 0.35]],
+    [[0, 'G5', 0.35], [0.5, 'G5', 0.25], [0.75, 'F#5', 0.35], [1.25, 'D5', 0.35], [1.75, 'C#5', 0.25], [2.0, 'A4', 0.4], [2.5, 'D5', 0.35], [3.0, 'F#5', 0.35], [3.5, 'G5', 0.35]],
+    [[0, 'D5', 0.35], [0.5, 'F#5', 0.25], [0.75, 'A5', 0.35], [1.25, 'G5', 0.35], [1.75, 'F#5', 0.25], [2.0, 'D5', 0.4], [2.5, 'C#5', 0.35], [3.0, 'D5', 0.35], [3.5, 'F5', 0.35]],
+    [[0, 'C#5', 0.35], [0.5, 'F5', 0.25], [0.75, 'G#5', 0.35], [1.25, 'G5', 0.35], [1.75, 'F#5', 0.25], [2.0, 'C#5', 0.4], [2.5, 'F#5', 0.25], [2.75, 'G5', 0.25], [3.25, 'A5', 0.55]],
   ];
-  for (let rep = 0; rep < 2; rep++) {
-    introProg.forEach(([crd, root, mel], idx) => {
-      sb.bar((b) => {
-        if (idx === 0) b.drum(0, 'crash', 0.66);
-        addBandBed(b, crd, root, rep === 1 ? 'wall' : 'drive');
-        addRockDrums(b, idx === 3, 0.80 + rep * 0.14, rep === 1);
-        mel.forEach(([bt, nt, dr]) => {
-          const m = n(nt);
-          b.ev(bt, 'brassSection', rep === 1 ? [m, m + 4] : m, dr, 0.64, { pan: 0.16 });
-          b.ev(bt, 'epiano', m + 12, dr * 0.85, 0.24, { pan: -0.22 });
-        });
-      });
-    });
-  }
 
-  // ── VERSE (12 bars): "Я в суровом родился краю... / Небо словно прозрачный бокал..."
-  const verseLine = [
-    [Gm,  'G2', [[0, 'D4', 0.5], [0.5, 'G4', 0.5], [1.0, 'Bb4', 0.75], [1.75, 'A4', 0.5], [2.25, 'G4', 0.75], [3.0, 'Bb4', 0.75]]],
-    [D7,  'D2', [[0, 'F#4', 0.5], [0.5, 'A4', 0.5], [1.0, 'C5', 0.75], [1.75, 'Bb4', 0.5], [2.25, 'A4', 1.5]]],
-    [Cm7, 'C3', [[0, 'Eb4', 0.5], [0.5, 'G4', 0.5], [1.0, 'Bb4', 0.75], [1.75, 'C5', 0.75], [2.5, 'Bb4', 1.2]]],
-    [Gm,  'G2', [[0, 'D5', 1.0], [1.0, 'Bb4', 0.5], [1.5, 'A4', 0.5], [2.0, 'G4', 1.6]]],
-    [Cm7, 'C3', [[0, 'G4', 0.5], [0.5, 'C5', 0.5], [1.0, 'Eb5', 0.75], [1.75, 'D5', 0.75], [2.5, 'C5', 1.2]]],
-    [D7,  'D2', [[0, 'A4', 0.75], [0.75, 'C5', 0.5], [1.25, 'D5', 0.75], [2.0, 'C5', 0.65], [2.75, 'A4', 1.1]]],
+  // Dark verse counter-pattern
+  const versePatterns = [
+    [[0, 'F#4', 0.3], [0.75, 'A4', 0.3], [1.5, 'G4', 0.3], [2.25, 'F#4', 0.3], [2.75, 'C#5', 0.4], [3.5, 'G4', 0.3]],
+    [[0, 'A4', 0.3], [0.75, 'B4', 0.3], [1.5, 'C#5', 0.35], [2.25, 'A4', 0.3], [3.0, 'G4', 0.35], [3.5, 'F#4', 0.3]],
+    [[0, 'B4', 0.3], [0.5, 'D5', 0.3], [1.0, 'C#5', 0.3], [1.75, 'B4', 0.3], [2.5, 'A4', 0.35], [3.25, 'G4', 0.45]],
+    [[0, 'C#5', 0.3], [0.75, 'F5', 0.3], [1.5, 'G5', 0.35], [2.25, 'F#5', 0.35], [3.0, 'C#5', 0.45], [3.5, 'F#4', 0.35]],
   ];
-  for (let rep = 0; rep < 2; rep++) {
-    verseLine.forEach(([crd, root, mel], idx) => {
-      sb.bar((b) => {
-        if (idx === 0) b.drum(0, 'crash', 0.58);
-        addBandBed(b, crd, root, rep === 0 ? 'tight' : 'drive');
-        addRockDrums(b, idx === 5, 0.84 + rep * 0.08, false);
-        mel.forEach(([bt, nt, dr]) => {
-          b.ev(bt, 'brassSection', n(nt), dr * 0.96, 0.48 + rep * 0.10, { pan: 0.10 });
-          b.ev(bt, 'epiano', n(nt), dr * 0.92, 0.42, { pan: -0.18 });
-        });
-        // Punctuated horn stabs answering phrase ends
-        if (idx === 3 || idx === 5) {
-          b.ev(3.25, 'brassSection', crd.map((m) => m + 12), 0.35, 0.32, { pan: -0.25 });
-        }
-      });
-    });
-  }
 
-  // ── ANTHEM CHORUS (12 bars): "Знаю я, вся жизнь моя — Иркутская история! ... Святая русская Сибирь!"
-  const chorusBars = [
-    [G7,  'G2', [[0, 'B4', 0.5], [0.5, 'D5', 0.5], [1.0, 'F5', 1.0], [2.0, 'E5', 0.5], [2.5, 'D5', 1.2]]],
-    [Cm7, 'C3', [[0, 'Eb5', 0.75], [0.75, 'D5', 0.5], [1.25, 'C5', 0.75], [2.0, 'G4', 1.6]]],
-    [D7,  'D2', [[0, 'D5', 0.75], [0.75, 'C5', 0.5], [1.25, 'A4', 0.75], [2.0, 'F#4', 1.6]]],
-    [Gm,  'G2', [[0, 'Bb4', 0.5], [0.5, 'D5', 0.5], [1.0, 'G5', 1.5], [2.5, 'D5', 1.2]]],
-    [Gm,  'G2', [[0, 'G5', 0.75], [0.75, 'F5', 0.5], [1.25, 'D5', 0.75], [2.0, 'Bb4', 1.5]]],
-    [Cm7, 'C3', [[0, 'Eb5', 0.75], [0.75, 'D5', 0.5], [1.25, 'C5', 0.75], [2.0, 'Eb5', 1.5]]],
-    [D7,  'D2', [[0, 'F#5', 0.75], [0.75, 'E5', 0.5], [1.25, 'D5', 0.75], [2.0, 'A4', 1.5]]],
-    [Gm,  'G2', [[0, 'Bb4', 0.5], [0.5, 'D5', 0.5], [1.0, 'G5', 1.75], [3.0, 'G5', 0.75]]],
-    [G7,  'G2', [[0, 'B4', 0.5], [0.5, 'D5', 0.5], [1.0, 'F5', 1.0], [2.0, 'G5', 0.75], [2.75, 'F5', 0.9]]],
-    [Cm7, 'C3', [[0, 'Eb5', 0.75], [0.75, 'D5', 0.5], [1.25, 'C5', 0.75], [2.0, 'Eb5', 1.5]]],
-    [D7,  'D2', [[0, 'F#5', 0.75], [0.75, 'E5', 0.5], [1.25, 'D5', 0.75], [2.0, 'F#5', 0.75], [2.75, 'A5', 0.9]]],
-    [Gm,  'G2', [[0, 'G5', 2.0], [2.0, 'D5', 0.75], [2.75, 'Bb4', 0.9]]],
+  const dropChords = [
+    [Fsm, 'F#1', 'F#2'],
+    [Gmaj, 'G1', 'G2'],
+    [Dm, 'D1', 'D2'],
+    [Cs7, 'C#1', 'C#2'],
   ];
-  chorusBars.forEach(([crd, root, mel], idx) => {
+
+  const verseChords = [
+    [Fsm, 'F#1', 'A1'],
+    [Bm, 'B1', 'B2'],
+    [Gmaj, 'G1', 'D2'],
+    [Cs7, 'C#1', 'G#1'],
+  ];
+
+  // ── BARS 0–3: Dark Street Intro (haunting Memphis phonkPad + filtered cowbell + snare buildup)
+  dropChords.forEach(([crd, subRoot], idx) => {
     sb.bar((b) => {
-      if (idx === 0 || idx === 4 || idx === 8 || idx === 11) b.drum(0, 'crash', 0.72);
-      addBandBed(b, crd, root, 'wall');
-      addRockDrums(b, idx === 3 || idx === 7 || idx === 11, 0.98, true);
-      // Huge brass chord fanfare on beat 0
-      b.ev(0, 'brassSection', crd.map((m) => m + 12), 0.45, 0.28, { pan: -0.32 });
-      mel.forEach(([bt, nt, dr]) => {
-        const m = n(nt);
-        b.ev(bt, 'brassSection', [m, m - 12], dr, 0.68, { pan: 0.14 });
-        b.ev(bt, 'powerGuitar', m - 12, dr * 0.9, 0.28, { pan: -0.25 });
-        b.ev(bt, 'strings', m + 12, dr * 1.05, 0.20, { pan: 0.34 });
+      b.ev(0, 'phonkPad', crd, 3.85, 0.30, { pan: 0 });
+      b.ev(0, 'phonkPad', crd.map((m) => m + 12), 3.85, 0.14, { pan: -0.22 });
+      hookPatterns[idx].slice(0, idx === 3 ? 6 : 5).forEach(([bt, nt, dr]) => {
+        b.ev(bt, 'cowbell', n(nt), dr, 0.34 + idx * 0.05, { pan: idx % 2 === 0 ? -0.14 : 0.14 });
       });
+      if (idx === 0) b.ev(0, 'sub808', n(subRoot), 1.8, 0.48);
+      addTrapDrums(b, 'intro', idx);
     });
   });
 
-  // ── ROCK GUITAR & BRASS SOLO BRIDGE (8 bars): Gm | Cm7 | Eb6 | D7 x2
-  const soloBars = [
-    [Gm,  'G2', [[0, 'G5', 0.25], [0.25, 'Bb5', 0.25], [0.5, 'D6', 0.5], [1.0, 'C6', 0.25], [1.25, 'Bb5', 0.25], [1.5, 'G5', 0.5], [2.0, 'D5', 0.5], [2.5, 'F5', 0.5], [3.0, 'G5', 0.9]]],
-    [Cm7, 'C3', [[0, 'Eb5', 0.25], [0.25, 'G5', 0.25], [0.5, 'Bb5', 0.5], [1.0, 'C6', 0.75], [1.75, 'Bb5', 0.25], [2.0, 'G5', 0.5], [2.5, 'Eb5', 0.5], [3.0, 'D5', 0.9]]],
-    [Eb6, 'Eb2', [[0, 'Bb5', 0.5], [0.5, 'C6', 0.5], [1.0, 'Eb6', 0.75], [1.75, 'D6', 0.25], [2.0, 'C6', 0.5], [2.5, 'Bb5', 0.5], [3.0, 'G5', 0.9]]],
-    [D7,  'D2', [[0, 'A5', 0.5], [0.5, 'F#5', 0.5], [1.0, 'D5', 0.5], [1.5, 'F#5', 0.25], [1.75, 'A5', 0.25], [2.0, 'C6', 0.75], [2.75, 'Bb5', 0.5], [3.25, 'A5', 0.65]]],
-  ];
+  // ── BARS 4–11: DROP A — Iconic Drift Phonk Hook (4 bars x 2!)
   for (let rep = 0; rep < 2; rep++) {
-    soloBars.forEach(([crd, root, mel], idx) => {
+    dropChords.forEach(([crd, subRoot, octRoot], idx) => {
       sb.bar((b) => {
-        if (idx === 0) b.drum(0, 'crash', 0.68);
-        addBandBed(b, crd, root, 'wall');
-        addRockDrums(b, idx === 3, 0.96, true);
-        mel.forEach(([bt, nt, dr], mi) => {
+        if (idx === 0) b.drum(0, 'crash', 0.72);
+        b.ev(0, 'phonkPad', crd, 3.85, 0.22, { pan: -0.18 });
+        // Sliding heavy distorted 808 sub bass
+        const r = n(subRoot);
+        const o = n(octRoot);
+        b.ev(0, 'sub808', r, 0.72, 0.92);
+        b.ev(0.75, 'sub808', r, 0.65, 0.84);
+        b.ev(1.5, 'sub808', o, 0.50, 0.74, { slideFrom: r });
+        b.ev(2.5, 'sub808', r, 0.70, 0.90, { slideFrom: o });
+        b.ev(3.25, 'sub808', idx === 3 ? n('G1') : r + 3, 0.62, 0.78, { slideFrom: r });
+        // Syncopated TR-808 cowbell hook (octave sparkle on 2nd repeat!)
+        hookPatterns[idx].forEach(([bt, nt, dr]) => {
           const m = n(nt);
-          b.ev(bt, 'powerGuitar', m - 12, dr, 0.56, { pan: -0.18, slideFrom: mi === 0 ? m - 14 : null });
-          if (rep === 1 || mi >= 4) {
-            b.ev(bt, 'brassSection', m - 12, dr * 0.85, 0.44, { pan: 0.30 });
-          }
+          b.ev(bt, 'cowbell', rep === 1 ? [m, m + 12] : m, dr, rep === 1 ? 0.62 : 0.70, { pan: bt % 1 === 0 ? -0.16 : 0.16 });
         });
+        addTrapDrums(b, 'drop', idx);
       });
     });
   }
 
-  return { bpm: 124, delaySend: 0.22, bars: sb.build() };
+  // ── BARS 12–19: Street Drift Verse / Switch-Up (powerGuitar riff + Memphis brass stabs + bouncy 808!)
+  for (let rep = 0; rep < 2; rep++) {
+    verseChords.forEach(([crd, subRoot, altRoot], idx) => {
+      sb.bar((b) => {
+        if (idx === 0) b.drum(0, 'crash', 0.62);
+        b.ev(0, 'phonkPad', crd, 3.85, 0.18, { pan: 0.16 });
+        const r = n(subRoot);
+        const alt = n(altRoot);
+        b.ev(0, 'sub808', r, 0.68, 0.88);
+        b.ev(0.75, 'sub808', r, 0.58, 0.80);
+        b.ev(1.5, 'sub808', alt, 0.62, 0.78, { slideFrom: r });
+        b.ev(2.5, 'sub808', r, 0.66, 0.86);
+        b.ev(3.25, 'sub808', r + 12, 0.56, 0.72, { slideFrom: r });
+        // Menacing brass stabs on offbeats
+        b.ev(0, 'brassSection', crd.map((m) => m + 12), 0.36, 0.36, { pan: -0.32 });
+        if (idx === 1 || idx === 3) {
+          b.ev(2.5, 'brassSection', crd.map((m) => m + 12), 0.32, 0.38, { pan: 0.32 });
+        }
+        // Dark palm-muted powerGuitar chugs answering cowbell
+        const gRoot = n(subRoot) + 12;
+        b.ev(0.5, 'powerGuitar', [gRoot, gRoot + 7], 0.32, 0.34, { pan: -0.34 });
+        b.ev(2.0, 'powerGuitar', [gRoot, gRoot + 7], 0.36, 0.38, { pan: -0.34 });
+        b.ev(3.0, 'powerGuitar', [gRoot + 1, gRoot + 8], 0.30, 0.34, { pan: 0.34 });
+        versePatterns[idx].forEach(([bt, nt, dr]) => {
+          b.ev(bt, 'cowbell', n(nt) + (rep === 1 ? 12 : 0), dr, 0.58, { pan: 0.12 });
+        });
+        addTrapDrums(b, 'drop', idx);
+      });
+    });
+  }
+
+  // ── BARS 20–23: Breakdown & Riser (drops 808 for 2 bars -> blistering snare riser!)
+  [Fsm, Gmaj].forEach((crd, idx) => {
+    sb.bar((b) => {
+      b.ev(0, 'phonkPad', crd, 3.9, 0.34, { pan: -0.15 });
+      b.ev(0, 'phonkPad', crd.map((m) => m + 12), 3.9, 0.22, { pan: 0.22 });
+      const arp = idx === 0 ? ['F#5', 'C#5', 'A4', 'G4'] : ['G5', 'D5', 'B4', 'F#4'];
+      for (let s = 0; s < 8; s++) {
+        b.ev(s * 0.5, 'cowbell', n(arp[s % 4]), 0.32, 0.38 + s * 0.02, { pan: (s % 2 === 0 ? -0.35 : 0.35) });
+      }
+      b.drum(0, 'crash', 0.45);
+      for (let s = 0; s < 8; s++) b.drum(s * 0.5, 'hhc', 0.18 + s * 0.015);
+    });
+  });
+  [Dm, Cs7].forEach((crd, idx) => {
+    sb.bar((b) => {
+      b.ev(0, 'phonkPad', crd, 3.85, 0.36, { pan: 0 });
+      b.ev(0, 'brassSection', crd.map((m) => m + 12), 0.75, 0.38, { pan: 0 });
+      b.ev(2.0, 'brassSection', crd.map((m) => m + 12), 0.75, 0.48, { pan: 0 });
+      b.ev(0, 'cowbell', n(idx === 0 ? 'D5' : 'C#5'), 0.28, 0.50);
+      b.ev(1.0, 'cowbell', n(idx === 0 ? 'F5' : 'F5'), 0.28, 0.56);
+      b.ev(2.0, 'cowbell', n(idx === 0 ? 'G5' : 'G#5'), 0.28, 0.62);
+      b.ev(3.0, 'cowbell', n(idx === 0 ? 'A5' : 'A5'), 0.28, 0.68);
+      addTrapDrums(b, 'riser', idx);
+    });
+  });
+
+  // ── BARS 24–35: SUPER DROP B — Full-Throttle Double-Octave Drift Phonk Climax (12 bars!)
+  for (let rep = 0; rep < 3; rep++) {
+    dropChords.forEach(([crd, subRoot, octRoot], idx) => {
+      sb.bar((b) => {
+        if (idx === 0 || (rep === 2 && idx === 2)) b.drum(0, 'crash', 0.80);
+        b.ev(0, 'phonkPad', crd, 3.85, 0.26, { pan: -0.20 });
+        b.ev(0, 'brassSection', crd.map((m) => m + 12), 0.42, 0.42, { pan: 0.28 });
+        const r = n(subRoot);
+        const o = n(octRoot);
+        b.ev(0, 'sub808', r, 0.72, 0.96);
+        b.ev(0.75, 'sub808', r, 0.62, 0.90);
+        b.ev(1.5, 'sub808', o, 0.52, 0.82, { slideFrom: r });
+        b.ev(2.5, 'sub808', r, 0.68, 0.94, { slideFrom: o });
+        b.ev(3.25, 'sub808', idx === 3 ? n('G1') : o + 1, 0.60, 0.84, { slideFrom: r });
+        // Screaming octave-doubled cowbell lead
+        hookPatterns[idx].forEach(([bt, nt, dr]) => {
+          const m = n(nt);
+          b.ev(bt, 'cowbell', [m, m + 12], dr, 0.66, { pan: bt % 1 === 0 ? -0.20 : 0.20 });
+        });
+        // Crunchy guitar punch on beat 0 & 2.5
+        if (rep >= 1) {
+          const gRoot = n(subRoot) + 12;
+          b.ev(0, 'powerGuitar', [gRoot, gRoot + 7], 0.42, 0.36, { pan: -0.40 });
+          b.ev(2.5, 'powerGuitar', [gRoot, gRoot + 7], 0.42, 0.36, { pan: 0.40 });
+        }
+        addTrapDrums(b, 'super', idx);
+      });
+    });
+  }
+
+  return { bpm: 130, delaySend: 0.24, bars: sb.build() };
 }
 
 // 2. BOKHAN — Сергей Шнуров «Никого не жалко» (OST Бумер, Am, 138 BPM, 36-bar ska-rock Leningrad blast!)
@@ -928,6 +1002,115 @@ export class MidiMusicPlayer {
 
   _playVoice(inst, freq, t, dur, vel, delaySend, flutter, slideFrom = null, pan = 0) {
     const ctx = this.ctx;
+    if (inst === 'cowbell') {
+      // Iconic TR-808 tuned metallic Drift Phonk cowbell (800/540 = 1.481 ratio!)
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      const bp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      o1.type = 'square';
+      o2.type = 'square';
+      o1.frequency.setValueAtTime(freq, t);
+      o2.frequency.setValueAtTime(freq * 1.481, t);
+      let shaper = null;
+      if (typeof ctx.createWaveShaper === 'function') {
+        shaper = ctx.createWaveShaper();
+        shaper.curve = this.driveCurve;
+        shaper.oversample = 'none';
+      }
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(Math.min(7200, freq * 1.42), t);
+      bp.Q.setValueAtTime(2.4, t);
+      const envDur = Math.min(dur + 0.08, 0.34);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(vel * 0.28, t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.001, t + envDur);
+      o1.connect(bp);
+      o2.connect(bp);
+      if (shaper) { bp.connect(shaper); shaper.connect(g); }
+      else { bp.connect(g); }
+      const extras = this._connectWithDelay(g, delaySend * 0.65, pan);
+      this._autoClean(o1, o2, bp, shaper, g, ...extras);
+      o1.start(t); o2.start(t);
+      o1.stop(t + envDur + 0.02); o2.stop(t + envDur + 0.02);
+      return;
+    }
+
+    if (inst === 'sub808') {
+      // Heavy distorted sliding 808 bass for Drift Phonk
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      const flt = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      o1.type = 'sine';
+      o2.type = 'triangle';
+      if (slideFrom) {
+        o1.frequency.setValueAtTime(slideFrom, t);
+        o1.frequency.exponentialRampToValueAtTime(freq, t + Math.min(0.065, dur * 0.4));
+        o2.frequency.setValueAtTime(slideFrom * 2.0, t);
+        o2.frequency.exponentialRampToValueAtTime(freq * 2.0, t + Math.min(0.065, dur * 0.4));
+      } else {
+        o1.frequency.setValueAtTime(freq * 1.65, t);
+        o1.frequency.exponentialRampToValueAtTime(freq, t + 0.024);
+        o2.frequency.setValueAtTime(freq * 3.3, t);
+        o2.frequency.exponentialRampToValueAtTime(freq * 2.0, t + 0.024);
+      }
+      g2.gain.setValueAtTime(0.22, t);
+      let shaper = null;
+      if (typeof ctx.createWaveShaper === 'function') {
+        shaper = ctx.createWaveShaper();
+        shaper.curve = this.driveCurve;
+        shaper.oversample = 'none';
+      }
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(420, t);
+      flt.Q.setValueAtTime(1.4, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(vel * 0.44, t + 0.006);
+      g.gain.setValueAtTime(vel * 0.36, t + Math.max(0.02, dur * 0.55));
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.09);
+      o1.connect(shaper || flt);
+      o2.connect(g2); g2.connect(shaper || flt);
+      if (shaper) shaper.connect(flt);
+      flt.connect(g);
+      g.connect(this.bus);
+      this._autoClean(o1, o2, g2, shaper, flt, g);
+      o1.start(t); o2.start(t);
+      o1.stop(t + dur + 0.11); o2.stop(t + dur + 0.11);
+      return;
+    }
+
+    if (inst === 'phonkPad') {
+      // Dark Memphis minor choir / atmospheric drift pad
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      const o3 = ctx.createOscillator();
+      const g3 = ctx.createGain();
+      const flt = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      o1.type = 'sawtooth';
+      o2.type = 'triangle';
+      o3.type = 'triangle';
+      o1.frequency.setValueAtTime(freq * 0.995, t);
+      o2.frequency.setValueAtTime(freq * 1.005, t);
+      o3.frequency.setValueAtTime(freq * 1.498, t);
+      g3.gain.setValueAtTime(0.28, t);
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(620, t);
+      flt.frequency.linearRampToValueAtTime(1080, t + Math.min(dur * 0.6, 0.9));
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(vel * 0.16, t + Math.min(0.24, dur * 0.3));
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.22);
+      o1.connect(flt); o2.connect(flt); o3.connect(g3); g3.connect(flt);
+      flt.connect(g);
+      const extras = this._connectWithDelay(g, delaySend * 0.95, pan);
+      this._autoClean(o1, o2, o3, g3, flt, g, ...extras);
+      o1.start(t); o2.start(t); o3.start(t);
+      o1.stop(t + dur + 0.25); o2.stop(t + dur + 0.25); o3.stop(t + dur + 0.25);
+      return;
+    }
+
     if (inst === 'powerGuitar') {
       const o1 = ctx.createOscillator();
       const o2 = ctx.createOscillator();
@@ -1357,6 +1540,29 @@ export class MidiMusicPlayer {
 
   _playDrum(type, t, vel, pScale = 1.0, delaySend = 0) {
     const ctx = this.ctx;
+    if (type === 'phonkKick') {
+      const osc = ctx.createOscillator();
+      const click = ctx.createOscillator();
+      const g = ctx.createGain();
+      const cg = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(185 * pScale, t);
+      osc.frequency.exponentialRampToValueAtTime(40 * pScale, t + 0.13);
+      g.gain.setValueAtTime(vel * 0.52, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      click.type = 'triangle';
+      click.frequency.setValueAtTime(1180 * pScale, t);
+      click.frequency.exponentialRampToValueAtTime(160 * pScale, t + 0.016);
+      cg.gain.setValueAtTime(vel * 0.30, t);
+      cg.gain.exponentialRampToValueAtTime(0.001, t + 0.020);
+      osc.connect(g); g.connect(this.bus);
+      click.connect(cg); cg.connect(this.bus);
+      this._autoClean(osc, click, g, cg);
+      osc.start(t); click.start(t);
+      osc.stop(t + 0.20); click.stop(t + 0.026);
+      return;
+    }
+
     if (type === 'kick') {
       const osc = ctx.createOscillator();
       const click = ctx.createOscillator();
@@ -1411,6 +1617,31 @@ export class MidiMusicPlayer {
     }
 
     if (!this.noiseBuffer) return;
+
+    if (type === 'trapSnare') {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const flt = ctx.createBiquadFilter();
+      flt.type = 'highpass';
+      flt.frequency.setValueAtTime(1800, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vel * 0.28, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+      const body = ctx.createOscillator();
+      const bg = ctx.createGain();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(225 * pScale, t);
+      body.frequency.exponentialRampToValueAtTime(145 * pScale, t + 0.06);
+      bg.gain.setValueAtTime(vel * 0.24, t);
+      bg.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      body.connect(bg); bg.connect(this.bus);
+      src.connect(flt); flt.connect(g);
+      const extras = this._connectWithDelay(g, delaySend * 0.65, 0);
+      this._autoClean(src, flt, g, body, bg, ...extras);
+      src.start(t); body.start(t);
+      src.stop(t + 0.15); body.stop(t + 0.09);
+      return;
+    }
 
     if (type === 'snare' || type === 'gatedSnare' || type === 'clap') {
       const src = ctx.createBufferSource();
