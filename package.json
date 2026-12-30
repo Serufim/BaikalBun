@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "render:irkutsk": "node scripts/render_irkutsk_phonk.mjs"
+    "render:irkutsk": "node scripts/render_irkutsk_phonk.mjs",
+    "render:music": "node scripts/render_irkutsk_phonk.mjs && node scripts/tracks/bokhan.mjs && node scripts/tracks/baikal.mjs && node scripts/tracks/olkhon.mjs && node scripts/tracks/ice.mjs && node scripts/tracks/neon.mjs && node scripts/tracks/vapor.mjs"
   },
   "devDependencies": {
     "vite": "^6.0.0"

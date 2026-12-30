@@ -144,13 +144,15 @@ export function playCowbell(mix, t, o = {}) {
   const durSec = Math.max(0.075, Math.min(0.42, (o.dur ?? 0.22) * beatSec));
   const f = midiToFreq(o.note);
   const start = Math.round(t * SR);
-  const len = Math.round((durSec + 0.16) * SR);
-  const cutoff = Math.min(SR * 0.17, f * 1.58);
+  const len = Math.round((durSec + 0.14) * SR);
+  const cutoff = Math.min(SR * 0.17, f * 1.46);
   const bp1 = new SVF(), bp2 = new SVF();
+  const hp = new HighPass1();
   const p = panGains(o.pan ?? 0);
   const inc1 = f / SR, inc2 = (f * 1.481) / SR, inc3 = (f * 1.484) / SR;
   let p1 = 0.13, p2 = 0.37, p3 = 0.61;
-  const tau = 0.05 + durSec * 0.62;
+  const tau = 0.045 + durSec * 0.46;
+  const rng = mulberry32(0x8080be11);
   for (let i = 0; i < len; i++) {
     const tt = i / SR;
     const s1 = blepSquare(p1, inc1);
@@ -159,13 +161,15 @@ export function playCowbell(mix, t, o = {}) {
     p1 += inc1; if (p1 >= 1) p1 -= 1;
     p2 += inc2; if (p2 >= 1) p2 -= 1;
     p3 += inc3; if (p3 >= 1) p3 -= 1;
-    const raw = s1 * 0.5 + s2 * 0.5 + s3 * 0.25;
-    const band = bp1.process(raw, cutoff, 3.4).band;
-    const clank = bp2.process(raw, cutoff * 2.15, 2.2).band;
-    const body = Math.sin(2 * Math.PI * f * tt) * 0.12;
-    const attack = tt < 0.0018 ? tt / 0.0018 : 1;
+    const raw = s1 * 0.58 + s2 * 0.58 + s3 * 0.22;
+    const band = bp1.process(raw, cutoff, 2.15).band;
+    const clank = bp2.process(raw, cutoff * 2.03, 1.55).band;
+    const body = Math.sin(2 * Math.PI * f * tt) * 0.055;
+    const transient = i < 140 ? (rng() * 2 - 1) * (1 - i / 140) * 0.35 : 0;
+    const attack = tt < 0.0014 ? tt / 0.0014 : 1;
     const env = attack * Math.exp(-tt / tau) * Math.min(1, Math.max(0, (len / SR - tt) / 0.03));
-    const x = Math.tanh((band * 1.9 + clank * 0.7 + body) * 2.2) * env * vel * 0.52;
+    const y = hp.process(raw * 0.32 + band * 1.3 + clank * 0.42 + body + transient, f * 0.72);
+    const x = Math.tanh(y * 2.6) * env * vel * 0.56;
     writeEvent(mix, start + i, x * p[0], x * p[1], { delay: 0.26, reverb: 0.14 });
   }
 }

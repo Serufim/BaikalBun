@@ -7,6 +7,12 @@ import { MidiMusicPlayer, BIOME_TO_TRACK, TRACK_SHORT_LABELS } from './midiMusic
 // Pre-rendered offline tracks (higher-quality DSP mixes); others fall back to live WebAudio MIDI.
 const RENDERED_TRACK_FILES = {
   IRKUTSK: './assets/music/irkutsk_phonk.mp3',
+  BOKHAN: './assets/music/bokhan_road.mp3',
+  BAIKAL: './assets/music/baikal_wave.mp3',
+  OLKHON: './assets/music/olkhon_steppe.mp3',
+  ICE: './assets/music/baikal_ice_frost.mp3',
+  NEON: './assets/music/retrowave_neon.mp3',
+  VAPOR: './assets/music/vaporwave_sea.mp3',
 };
 
 function createNoiseBuffer(ctx, durationSec = 2) {
