@@ -18,6 +18,7 @@ import {
   NITRO_SPEED_MULT,
   NITRO_ACCEL_MULT,
   NITRO_MIN_TO_ACTIVATE,
+  NITRO_MAX_SPEED,
   INITIAL_TIME,
   CHECKPOINT_BONUS,
   FORK_MAX_SPREAD,
@@ -417,7 +418,7 @@ export function updatePlayer(player, input, road, dt, callbacks = {}) {
   // Multi-gear transmission with real shift cut & kickdown (felt in BOTH AT and MT!)
   const driftSnapBoost = (player.driftBoostTimer || 0) > 0;
   const nitroCapMult = (player.nitroActive ? NITRO_SPEED_MULT : 1.0) * (driftSnapBoost ? 1.05 : 1.0);
-  const targetMax = vMaxSpeed * nitroCapMult;
+  const targetMax = Math.min(vMaxSpeed * nitroCapMult, NITRO_MAX_SPEED);
   player.maxSpeed = targetMax;
 
   const getGearBand = (gIdx) => {
@@ -509,7 +510,7 @@ export function updatePlayer(player, input, road, dt, callbacks = {}) {
     if (player.speed < offRoadCap) player.speed = offRoadCap;
   }
 
-  player.speed = clamp(player.speed, 0, vMaxSpeed * NITRO_SPEED_MULT * 1.04);
+  player.speed = clamp(player.speed, 0, Math.min(vMaxSpeed * NITRO_SPEED_MULT * 1.04, NITRO_MAX_SPEED));
 
   // REAL decoupled-vector arcade drift (OutRun 2 / Slipstream / Horizon Chase model):
   // Decouples car nose `heading` from travel vector `trajectory` (`slipAngle = heading - trajectory`).

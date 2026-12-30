@@ -47,6 +47,8 @@ export const NITRO_PASSIVE_RECHARGE = 4.5;
 export const NITRO_SPEED_MULT = 1.28;
 export const NITRO_ACCEL_MULT = 1.85;
 export const NITRO_MIN_TO_ACTIVATE = 8;
+export const NITRO_MAX_KMH = 322;
+export const NITRO_MAX_SPEED = NITRO_MAX_KMH / SPEED_TO_KMH;
 
 // Traffic
 export const TRAFFIC_SEGMENTS_PER_CAR = 48;

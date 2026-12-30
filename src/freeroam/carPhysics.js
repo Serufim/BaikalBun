@@ -856,6 +856,15 @@ export function stepCarPhysics(state, input, cones, dt, callbacks = {}) {
     state.wheels[3].compression = clamp(-state.heave + lrPitch - halfRoll, -0.12, 0.16);
   }
 
+  // Cap maximum speed under nitro across all vehicles at 322 km/h
+  const MAX_SPEED_MS_322 = 322 / 3.6;
+  const planarSpeed = Math.hypot(state.vx, state.vz);
+  if (planarSpeed > MAX_SPEED_MS_322) {
+    const capScale = MAX_SPEED_MS_322 / planarSpeed;
+    state.vx *= capScale;
+    state.vz *= capScale;
+  }
+
   // Final derived HUD telemetry values
   const sinY = Math.sin(state.yaw);
   const cosY = Math.cos(state.yaw);
