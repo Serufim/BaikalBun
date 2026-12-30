@@ -4,6 +4,11 @@
 import { getVehicle } from '../vehicles.js';
 import { MidiMusicPlayer, BIOME_TO_TRACK, TRACK_SHORT_LABELS } from './midiMusic.js';
 
+// Pre-rendered offline tracks (higher-quality DSP mixes); others fall back to live WebAudio MIDI.
+const RENDERED_TRACK_FILES = {
+  IRKUTSK: './assets/music/irkutsk_phonk.mp3',
+};
+
 function createNoiseBuffer(ctx, durationSec = 2) {
   const sampleRate = ctx.sampleRate || 44100;
   const length = Math.floor(sampleRate * durationSec);
@@ -51,6 +56,12 @@ export class AudioEngine {
     this.customAudio = null;
     this.customUrl = null;
     this.hasCustomTrack = false;
+
+    this.renderedBuffers = new Map();
+    this.renderedPromises = new Map();
+    this.renderedSource = null;
+    this.renderedTrack = null;
+    this._trackRequestId = 0;
   }
 
   unlock() {
@@ -411,12 +422,19 @@ export class AudioEngine {
     const next = biomeId || 'irkutsk';
     if (next === this.activeBiomeId) return;
     this.activeBiomeId = next;
-    if (this.unlocked && this.radioMode === 'AUTO' && this.midiPlayer) {
-      this.midiPlayer.play(this._resolveTargetTrack());
+    if (this.unlocked && this.radioMode === 'AUTO') {
+      this._restartRadioLoop();
     }
   }
 
   _stopRadioLoop() {
+    this._trackRequestId++;
+    if (this.renderedSource) {
+      try { this.renderedSource.stop(); } catch {}
+      try { this.renderedSource.disconnect(); } catch {}
+      this.renderedSource = null;
+    }
+    this.renderedTrack = null;
     if (this.midiPlayer) {
       this.midiPlayer.stop();
     }
@@ -426,14 +444,74 @@ export class AudioEngine {
     }
   }
 
+  _startRenderedSource(buffer, track) {
+    if (!this.ctx || !this.musicGain) return;
+    if (this.renderedSource) {
+      try { this.renderedSource.stop(); } catch {}
+      try { this.renderedSource.disconnect(); } catch {}
+      this.renderedSource = null;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    src.connect(this.musicGain);
+    src.start();
+    this.renderedSource = src;
+    this.renderedTrack = track;
+  }
+
+  _playRenderedTrack(track, requestId) {
+    const url = RENDERED_TRACK_FILES[track];
+    if (!url) return false;
+    const cached = this.renderedBuffers.get(track);
+    const start = (buffer) => {
+      if (requestId !== this._trackRequestId || !this.unlocked || !this.ctx) return;
+      this._startRenderedSource(buffer, track);
+    };
+    if (cached) {
+      start(cached);
+      return true;
+    }
+    let promise = this.renderedPromises.get(track);
+    if (!promise) {
+      promise = fetch(url)
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.arrayBuffer();
+        })
+        .then((ab) => this.ctx.decodeAudioData(ab))
+        .then((decoded) => {
+          this.renderedBuffers.set(track, decoded);
+          this.renderedPromises.delete(track);
+          return decoded;
+        })
+        .catch(() => {
+          this.renderedPromises.delete(track);
+          return null;
+        });
+      this.renderedPromises.set(track, promise);
+    }
+    promise.then((buffer) => {
+      if (requestId !== this._trackRequestId || !this.unlocked || !this.ctx) return;
+      if (buffer) {
+        this._startRenderedSource(buffer, track);
+      } else if (this.midiPlayer) {
+        this.midiPlayer.setMuted(this.muted);
+        this.midiPlayer.play(track);
+      }
+    });
+    return true;
+  }
+
   _restartRadioLoop() {
     this._stopRadioLoop();
     if (!this.ctx || !this.unlocked || !this.midiPlayer) return;
     const track = this._resolveTargetTrack();
-    if (track) {
-      this.midiPlayer.setMuted(this.muted);
-      this.midiPlayer.play(track);
-    }
+    if (!track) return;
+    const requestId = this._trackRequestId;
+    if (this._playRenderedTrack(track, requestId)) return;
+    this.midiPlayer.setMuted(this.muted);
+    this.midiPlayer.play(track);
   }
 
   setRadioMode(mode) {
