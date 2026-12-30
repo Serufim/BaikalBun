@@ -999,23 +999,33 @@ function frame(timestamp) {
     lastTimestamp = timestamp;
     function preloadImage(url) {
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    const timer = setTimeout(() => finish(false), 4500);
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
       preloadedImages.push(img);
-      resolve(true);
+      finish(true);
     };
-    img.onerror = () => resolve(false);
+    img.onerror = () => finish(false);
     img.src = url;
   });
 }
 
+let bootPreloadFinished = false;
 async function runBootPreload() {
   const audioTotal = Object.keys(RENDERED_TRACK_FILES).length;
   const total = IMAGE_ASSETS.length + audioTotal;
   let imagesDone = 0;
   let audioDone = 0;
   const update = (label) => {
+    if (bootPreloadFinished) return;
     const done = Math.min(total, imagesDone + audioDone);
     const pct = total > 0 ? Math.round((done / total) * 100) : 100;
     if (loadingFill) loadingFill.style.width = `${pct}%`;
@@ -1043,18 +1053,35 @@ async function runBootPreload() {
       update();
     });
 
-  await Promise.all([...workers, audioJob]);
+  const hardTimeout = new Promise((resolve) => setTimeout(resolve, 12000));
+  await Promise.race([Promise.all([...workers, audioJob]), hardTimeout]);
+  bootPreloadFinished = true;
   update('ГОТОВО');
-  if (loadingScreen) {
-    loadingScreen.classList.add('done');
-    setTimeout(() => loadingScreen.remove(), 450);
-  }
+}
+
+function hideLoadingScreen() {
+  if (!loadingScreen || loadingScreen.classList.contains('done')) return;
+  loadingScreen.classList.add('done');
+  setTimeout(() => {
+    if (loadingScreen && loadingScreen.parentNode) loadingScreen.remove();
+  }, 450);
 }
 
 async function boot() {
-  await runBootPreload();
-  lastTimestamp = performance.now();
-  requestAnimationFrame(frame);
+  try {
+    await runBootPreload();
+  } catch (err) {
+    console.error('Preload failed, starting anyway:', err);
+  } finally {
+    hideLoadingScreen();
+    // Try to start radio automatically right after loading.
+    // If the browser blocks autoplay, the audio context resumes on the first click/keypress.
+    try {
+      audio.unlock();
+    } catch {}
+    lastTimestamp = performance.now();
+    requestAnimationFrame(frame);
+  }
 }
 
 void boot();
@@ -1091,23 +1118,33 @@ void boot();
   }
   function preloadImage(url) {
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    const timer = setTimeout(() => finish(false), 4500);
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
       preloadedImages.push(img);
-      resolve(true);
+      finish(true);
     };
-    img.onerror = () => resolve(false);
+    img.onerror = () => finish(false);
     img.src = url;
   });
 }
 
+let bootPreloadFinished = false;
 async function runBootPreload() {
   const audioTotal = Object.keys(RENDERED_TRACK_FILES).length;
   const total = IMAGE_ASSETS.length + audioTotal;
   let imagesDone = 0;
   let audioDone = 0;
   const update = (label) => {
+    if (bootPreloadFinished) return;
     const done = Math.min(total, imagesDone + audioDone);
     const pct = total > 0 ? Math.round((done / total) * 100) : 100;
     if (loadingFill) loadingFill.style.width = `${pct}%`;
@@ -1135,18 +1172,35 @@ async function runBootPreload() {
       update();
     });
 
-  await Promise.all([...workers, audioJob]);
+  const hardTimeout = new Promise((resolve) => setTimeout(resolve, 12000));
+  await Promise.race([Promise.all([...workers, audioJob]), hardTimeout]);
+  bootPreloadFinished = true;
   update('ГОТОВО');
-  if (loadingScreen) {
-    loadingScreen.classList.add('done');
-    setTimeout(() => loadingScreen.remove(), 450);
-  }
+}
+
+function hideLoadingScreen() {
+  if (!loadingScreen || loadingScreen.classList.contains('done')) return;
+  loadingScreen.classList.add('done');
+  setTimeout(() => {
+    if (loadingScreen && loadingScreen.parentNode) loadingScreen.remove();
+  }, 450);
 }
 
 async function boot() {
-  await runBootPreload();
-  lastTimestamp = performance.now();
-  requestAnimationFrame(frame);
+  try {
+    await runBootPreload();
+  } catch (err) {
+    console.error('Preload failed, starting anyway:', err);
+  } finally {
+    hideLoadingScreen();
+    // Try to start radio automatically right after loading.
+    // If the browser blocks autoplay, the audio context resumes on the first click/keypress.
+    try {
+      audio.unlock();
+    } catch {}
+    lastTimestamp = performance.now();
+    requestAnimationFrame(frame);
+  }
 }
 
 void boot();
@@ -1413,23 +1467,33 @@ if (typeof window !== 'undefined' && window.location && window.location.search) 
 
 function preloadImage(url) {
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    const timer = setTimeout(() => finish(false), 4500);
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
       preloadedImages.push(img);
-      resolve(true);
+      finish(true);
     };
-    img.onerror = () => resolve(false);
+    img.onerror = () => finish(false);
     img.src = url;
   });
 }
 
+let bootPreloadFinished = false;
 async function runBootPreload() {
   const audioTotal = Object.keys(RENDERED_TRACK_FILES).length;
   const total = IMAGE_ASSETS.length + audioTotal;
   let imagesDone = 0;
   let audioDone = 0;
   const update = (label) => {
+    if (bootPreloadFinished) return;
     const done = Math.min(total, imagesDone + audioDone);
     const pct = total > 0 ? Math.round((done / total) * 100) : 100;
     if (loadingFill) loadingFill.style.width = `${pct}%`;
@@ -1457,18 +1521,35 @@ async function runBootPreload() {
       update();
     });
 
-  await Promise.all([...workers, audioJob]);
+  const hardTimeout = new Promise((resolve) => setTimeout(resolve, 12000));
+  await Promise.race([Promise.all([...workers, audioJob]), hardTimeout]);
+  bootPreloadFinished = true;
   update('ГОТОВО');
-  if (loadingScreen) {
-    loadingScreen.classList.add('done');
-    setTimeout(() => loadingScreen.remove(), 450);
-  }
+}
+
+function hideLoadingScreen() {
+  if (!loadingScreen || loadingScreen.classList.contains('done')) return;
+  loadingScreen.classList.add('done');
+  setTimeout(() => {
+    if (loadingScreen && loadingScreen.parentNode) loadingScreen.remove();
+  }, 450);
 }
 
 async function boot() {
-  await runBootPreload();
-  lastTimestamp = performance.now();
-  requestAnimationFrame(frame);
+  try {
+    await runBootPreload();
+  } catch (err) {
+    console.error('Preload failed, starting anyway:', err);
+  } finally {
+    hideLoadingScreen();
+    // Try to start radio automatically right after loading.
+    // If the browser blocks autoplay, the audio context resumes on the first click/keypress.
+    try {
+      audio.unlock();
+    } catch {}
+    lastTimestamp = performance.now();
+    requestAnimationFrame(frame);
+  }
 }
 
 void boot();

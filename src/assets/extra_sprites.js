@@ -7,7 +7,7 @@ function mkCanvas(w, h) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingEnabled = false;
   return { canvas, ctx, w, h };
 }
@@ -43,7 +43,7 @@ function ln(ctx, x0, y0, x1, y1, c, lw = 1) {
 }
 
 function applyDarkOutline(canvas, outlineColor = [27, 18, 28], alphaThresh = 180) {
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const w = canvas.width;
   const h = canvas.height;
   const img = ctx.getImageData(0, 0, w, h);

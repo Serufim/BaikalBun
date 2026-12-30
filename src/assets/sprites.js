@@ -7,7 +7,7 @@ function makeCanvas(w, h) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingEnabled = false;
   return { canvas, ctx, w, h };
 }
@@ -112,7 +112,7 @@ function applyIllustratedPixelStyle(canvas, opts = {}) {
 
   const w = canvas.width;
   const h = canvas.height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
   const origAlpha = new Uint8Array(w * h);
@@ -781,7 +781,7 @@ function computeOpaqueWallTopFrac(canvas) {
   if (!canvas || !canvas.width || !canvas.height) return 0.14;
   const w = canvas.width;
   const h = canvas.height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const data = ctx.getImageData(0, 0, w, h).data;
   const threshold = Math.floor(w * 0.85);
   for (let y = 0; y < Math.floor(h * 0.65); y++) {
@@ -803,7 +803,7 @@ function computeOpaqueWallBounds(canvas) {
   if (!canvas || !canvas.width || !canvas.height) return { leftFrac: 0, rightFrac: 1 };
   const w = canvas.width;
   const h = canvas.height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const data = ctx.getImageData(0, 0, w, h).data;
   const yStart = Math.floor(h * 0.50);
   const yEnd = Math.max(yStart + 1, Math.floor(h * 0.88));

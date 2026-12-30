@@ -77,9 +77,22 @@ export class AudioEngine {
     let done = 0;
     for (const [track, url] of entries) {
       try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const ab = await res.arrayBuffer();
+        const fetchJob = (async () => {
+          const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const abortT = setTimeout(() => { try { controller && controller.abort(); } catch {} }, 3200);
+          try {
+            const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return await res.arrayBuffer();
+          } finally {
+            clearTimeout(abortT);
+          }
+        })();
+        const ab = await Promise.race([
+          fetchJob,
+          new Promise((resolve) => setTimeout(() => resolve(null), 3500)),
+        ]);
+        if (!ab) throw new Error('music preload timeout');
         let decodeCtx = this.ctx || this._decodeCtx;
         if (!decodeCtx) {
           const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -90,14 +103,17 @@ export class AudioEngine {
         }
         let buffer = null;
         if (decodeCtx) {
-          buffer = await new Promise((resolve) => {
-            try {
-              const maybe = decodeCtx.decodeAudioData(ab, resolve, () => resolve(null));
-              if (maybe && typeof maybe.then === 'function') maybe.then(resolve).catch(() => resolve(null));
-            } catch {
-              resolve(null);
-            }
-          });
+          buffer = await Promise.race([
+            new Promise((resolve) => {
+              try {
+                const maybe = decodeCtx.decodeAudioData(ab, resolve, () => resolve(null));
+                if (maybe && typeof maybe.then === 'function') maybe.then(resolve).catch(() => resolve(null));
+              } catch {
+                resolve(null);
+              }
+            }),
+            new Promise((resolve) => setTimeout(() => resolve(null), 3500)),
+          ]);
         }
         if (buffer) this.renderedBuffers.set(track, buffer);
         else this.renderedRawBuffers.set(track, ab);
