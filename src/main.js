@@ -26,7 +26,7 @@ import { AudioEngine, RENDERED_TRACK_FILES } from './audio/synth.js';
 import { HUD } from './ui/hud.js';
 import { FreeRoam3D } from './freeroam/index.js';
 
-const SETTINGS_STORAGE_KEY = 'baikal_run_settings_v1';
+const SETTINGS_STORAGE_KEY = 'baikal_run_settings_v2';
 const GAME_MODES = ['ARCADE', 'FREE', 'FREEROAM3D'];
 const TITLE_ROW_COUNT = 7;
 const SETTINGS_ROW_COUNT = 8;

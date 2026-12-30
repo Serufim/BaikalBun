@@ -2,9 +2,9 @@
 // Single source of truth for metadata, plate text, drivetrain torque curves,
 // balanced arcade physics multipliers, audio tone, and Title Menu stat bars.
 
-export const DEFAULT_VEHICLE_ID = 'crv_re';
+export const DEFAULT_VEHICLE_ID = 'camry_xv50_us';
 
-export const VEHICLE_IDS = ['crv_re', 'camry_xv50_us', 'nissan_teana_j32', 'skoda_yeti_5l'];
+export const VEHICLE_IDS = ['camry_xv50_us', 'crv_re', 'nissan_teana_j32', 'skoda_yeti_5l'];
 
 export const VEHICLES = {
   crv_re: {
