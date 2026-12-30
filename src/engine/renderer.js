@@ -267,6 +267,14 @@ export class Renderer {
     this.greekHead = createVaporwaveGreekHead();
   }
 
+  resetBiome(biomeId) {
+    this.activeBiomeId = biomeId || null;
+    this.prevBiomeId = biomeId || null;
+    this.biomeFade = 1;
+    this.gesBlend = 0;
+    this.lastPlayerZ = null;
+  }
+
   render(road, player, timeSec = 0) {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
@@ -4363,7 +4371,19 @@ export class Renderer {
       plinthCol = '#68625c';
     }
 
-    const f = clamp(fogAmount * 0.85, 0, 0.85);
+    const neonOutline = b.neonOutline || null;
+    const neonSecondary = b.neonSecondary || (neonOutline === '#00f5ff' ? '#ff2ea6' : '#00f5ff');
+    if (neonOutline) {
+      sideCol = '#160b34';
+      frontCol = '#0e0724';
+      roofCol = '#240f4a';
+      inkCol = '#090318';
+      trimCol = neonOutline;
+      accentCol = neonSecondary;
+      seamCol = '#2c1854';
+    }
+
+    const f = clamp(fogAmount * (neonOutline ? 0.45 : 0.85), 0, 0.85);
     sideCol = lerpColorFast(sideCol, fogColor, f);
     frontCol = lerpColorFast(frontCol, fogColor, f);
     trimCol = lerpColorFast(trimCol, fogColor, f);
@@ -4398,7 +4418,7 @@ export class Renderer {
         : stVariant === 2
           ? 'facade_stalinka_cream'
           : 'facade_stalinka';
-    const facadeKey = b.type === 'wooden_izba_3d'
+    const baseFacadeKey = b.type === 'wooden_izba_3d'
       ? 'facade_izba'
       : b.type === 'izba_mansion_2f'
         ? 'facade_izba_mansion'
@@ -4413,6 +4433,22 @@ export class Renderer {
                 : b.type === 'khrushchevka_brick'
                   ? 'facade_khrush_brick'
                   : 'facade_khrush_panel';
+    const retroFacadeKey = neonOutline
+      ? (b.type === 'wooden_izba_3d'
+        ? 'facade_retro_izba'
+        : b.type === 'izba_carved_1f'
+          ? 'facade_retro_izba_carved'
+          : b.type === 'irkutsk_terem_2f'
+            ? 'facade_retro_terem'
+            : b.type === 'khrushchevka_brick'
+              ? 'facade_retro_brick'
+              : b.type === 'khrushchevka_panel'
+                ? 'facade_retro_panelka'
+                : null)
+      : null;
+    const facadeKey = (retroFacadeKey && this.atlas && this.atlas[retroFacadeKey] && this.atlas[retroFacadeKey].canvas)
+      ? retroFacadeKey
+      : baseFacadeKey;
     const facadeTex = this.atlas && this.atlas[facadeKey] && this.atlas[facadeKey].canvas
       ? this.atlas[facadeKey]
       : null;
@@ -4452,17 +4488,30 @@ export class Renderer {
       const integratedPeak = (endTexPre && endTexPre.hasIntegratedRoof)
         ? (endWallStartPre / Math.max(0.45, 1 - endWallStartPre))
         : clamp(roofV - 1.0, 0.16, 0.27);
-      const peakRatio = isPitchedRoof ? integratedPeak : clamp(roofV - 1.0, 0.16, 0.27);
+      const peakRatio = isPitchedRoof
+        ? (b.type === 'izba_carved_1f' ? 0.28 : b.type === 'izba_mansion_2f' ? 0.20 : integratedPeak)
+        : clamp(roofV - 1.0, 0.16, 0.27);
       const peakH = fHNear * peakRatio;
       const fPeakH = fHFar * peakRatio;
 
       // Step A: Solid opaque backing quad so NOTHING behind the building can ever bleed/shine through!
       this._drawQuad(ctx, nInX, nBotY, fInX, fBotY, fInX, fTopY, nInX, nTopY, sideCol);
 
-      // Step B: True 3D Roof Volume (pitched standing-seam slope anchored 2px under eaves!)
+      // Step B: True 3D Roof Volume (pitched standing-seam / cropped wooden plank roof stretched onto slope!)
       if (isPitchedRoof) {
         this._drawQuad(ctx, nInX, nTopY + 2, nPeakX, nTopY - peakH, fPeakX, fTopY - fPeakH, fInX, fTopY + 2, roofCol);
-        if (near.w > 22 && Math.abs(fInX - nInX) > 8) {
+        const roofTex = !neonOutline && this.atlas
+          ? (b.type === 'izba_carved_1f' ? this.atlas.roof_izba_carved : b.type === 'izba_mansion_2f' ? this.atlas.roof_izba_mansion : null)
+          : null;
+        if (roofTex && roofTex.canvas) {
+          this._drawPerspectiveSlopedQuadTexture(
+            ctx,
+            roofTex,
+            nInX, nTopY + 2, fInX, fTopY + 2,
+            fPeakX, fTopY - fPeakH, nPeakX, nTopY - peakH,
+            fogColor, fogAmount, 14, near.scale, far.scale
+          );
+        } else if (near.w > 22 && Math.abs(fInX - nInX) > 8) {
           ctx.strokeStyle = lerpColor(roofCol, '#1a1216', 0.35);
           ctx.lineWidth = 1;
           for (let rs = 1; rs < 6; rs++) {
@@ -4528,7 +4577,7 @@ export class Renderer {
         const fW = Math.abs(nOutX - nInX);
         const fH = nBotY - nTopY;
         if (fW > 2 && fH > 2) {
-          const endKey = b.type === 'wooden_izba_3d'
+          const baseEndKey = b.type === 'wooden_izba_3d'
             ? 'endwall_izba'
             : b.type === 'izba_mansion_2f'
               ? 'endwall_izba_mansion'
@@ -4543,6 +4592,22 @@ export class Renderer {
                       : b.type === 'khrushchevka_brick'
                         ? 'endwall_khrush_brick'
                         : 'endwall_khrush_panel';
+          const retroEndKey = neonOutline
+            ? (b.type === 'wooden_izba_3d'
+              ? 'endwall_retro_izba'
+              : b.type === 'izba_carved_1f'
+                ? 'endwall_retro_izba_carved'
+                : b.type === 'irkutsk_terem_2f'
+                  ? 'endwall_retro_terem'
+                  : b.type === 'khrushchevka_brick'
+                    ? 'endwall_retro_brick'
+                    : b.type === 'khrushchevka_panel'
+                      ? 'endwall_retro_panelka'
+                      : null)
+            : null;
+          const endKey = (retroEndKey && this.atlas && this.atlas[retroEndKey] && this.atlas[retroEndKey].canvas)
+            ? retroEndKey
+            : baseEndKey;
           const endTex = this.atlas && this.atlas[endKey] && this.atlas[endKey].canvas
             ? this.atlas[endKey]
             : null;
@@ -4657,6 +4722,72 @@ export class Renderer {
               ctx.strokeRect(Math.round(fLeft - 2), Math.round(nTopY - 3), Math.round(fW + 4), 4);
             }
           }
+        }
+      }
+
+      // Fast 3-pass arcade neon wireframe contour (zero shadowBlur for locked 60fps!)
+      if (neonOutline && near.w > 6) {
+        const pulse = 0.80 + 0.20 * Math.sin(timeSec * 3.8 + seed * 0.45);
+        const lw = clamp(near.w * 0.018, 1.1, 3.0);
+        const nf = clamp(fogAmount * 0.45, 0, 0.55);
+        const colA = lerpColorFast(neonOutline, fogColor, nf);
+        const colB = lerpColorFast(neonSecondary, fogColor, nf);
+        const stroke3Pass = (col, drawPath) => {
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = 0.28 * pulse;
+          ctx.lineWidth = lw * 3.0;
+          ctx.beginPath(); drawPath(); ctx.stroke();
+          ctx.globalAlpha = 0.94 * pulse;
+          ctx.lineWidth = lw;
+          ctx.beginPath(); drawPath(); ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.globalAlpha = 0.78 * pulse;
+          ctx.lineWidth = Math.max(1, lw * 0.42);
+          ctx.beginPath(); drawPath(); ctx.stroke();
+          ctx.globalAlpha = 1;
+        };
+        const showFront = nearIdx === seg.index && !b.hideEndWall;
+        // Primary neon outline: street facade box + front end-wall edges
+        stroke3Pass(colA, () => {
+          // Bottom curb & eaves along receding facade
+          ctx.moveTo(nInX, nBotY); ctx.lineTo(fInX, fBotY);
+          ctx.moveTo(nInX, nTopY); ctx.lineTo(fInX, fTopY);
+          // Near & far vertical corners
+          ctx.moveTo(nInX, nBotY); ctx.lineTo(nInX, nTopY);
+          ctx.moveTo(fInX, fBotY); ctx.lineTo(fInX, fTopY);
+          if (showFront) {
+            ctx.moveTo(nOutX, nBotY); ctx.lineTo(nOutX, nTopY);
+            ctx.moveTo(nInX, nTopY); ctx.lineTo(nOutX, nTopY);
+            ctx.moveTo(nInX, nBotY); ctx.lineTo(nOutX, nBotY);
+          }
+        });
+        // Secondary contrasting neon outline: pitched roof gable/ridge (izba/terem) OR flat parapet + mid strip (panelka)
+        if (isPitchedRoof) {
+          stroke3Pass(colB, () => {
+            if (showFront) {
+              ctx.moveTo(nInX, nTopY);
+              ctx.lineTo(nPeakX, nTopY - peakH);
+              ctx.lineTo(nOutX, nTopY);
+            }
+            ctx.moveTo(nPeakX, nTopY - peakH);
+            ctx.lineTo(fPeakX, fTopY - fPeakH);
+            ctx.lineTo(fInX, fTopY);
+          });
+        } else {
+          const nMidY = (nBotY + nTopY) * 0.5;
+          const fMidY = (fBotY + fTopY) * 0.5;
+          stroke3Pass(colB, () => {
+            ctx.moveTo(nInX, nMidY); ctx.lineTo(fInX, fMidY);
+            if (showFront) {
+              ctx.moveTo(nInX, nMidY); ctx.lineTo(nOutX, nMidY);
+            }
+            if (nTopY > fTopY + 1) {
+              ctx.moveTo(nOutX, nTopY); ctx.lineTo(fOutX, fTopY);
+              ctx.lineTo(fInX, fTopY);
+            }
+          });
         }
       }
       ctx.restore();
@@ -5335,6 +5466,72 @@ export class Renderer {
       ctx.lineTo(x1 + u2 * w1, y1);
       ctx.stroke();
     }
+  }
+
+  _drawPerspectiveSlopedQuadTexture(ctx, img, nBotX, nBotY, fBotX, fBotY, fTopX, fTopY, nTopX, nTopY, fogColor, fogAmount, strips = 14, nearScale = 0, farScale = 0) {
+    if (!img || !img.canvas) return;
+    const src = img.canvas;
+    const iw = img.w || src.width;
+    const ih = img.h || src.height;
+    if (iw <= 0 || ih <= 0) return;
+
+    const spanX = Math.max(Math.abs(fBotX - nBotX), Math.abs(fTopX - nTopX));
+    if (spanX < 2) return;
+
+    const hasPersp = nearScale > 0.0001 && farScale > 0.0001;
+    const invPersp = (u) => {
+      if (!hasPersp) return u;
+      const denom = (1 - u) * nearScale + u * farScale;
+      return denom > 1e-6 ? (u * farScale) / denom : u;
+    };
+
+    const stripCount = clamp(Math.ceil(spanX / 10), 4, Math.min(strips, 16));
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(nBotX, nBotY);
+    ctx.lineTo(nTopX, nTopY);
+    ctx.lineTo(fTopX, fTopY);
+    ctx.lineTo(fBotX, fBotY);
+    ctx.closePath();
+    ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+
+    for (let i = 0; i < stripCount; i++) {
+      const u0 = i / stripCount;
+      const u1 = (i + 1) / stripCount;
+      const u1Pad = Math.min(1, u1 + 0.008);
+      const t0 = invPersp(u0);
+      const t1 = invPersp(u1Pad);
+      const sx = t0 * iw;
+      const sw = Math.max(0.5, (t1 - t0) * iw);
+
+      const r0x = lerp(nTopX, fTopX, u0);
+      const r0y = lerp(nTopY, fTopY, u0);
+      const r1x = lerp(nTopX, fTopX, u1Pad);
+      const r1y = lerp(nTopY, fTopY, u1Pad);
+      const b0x = lerp(nBotX, fBotX, u0);
+      const b0y = lerp(nBotY, fBotY, u0);
+
+      const a = (r1x - r0x) / sw;
+      const b = (r1y - r0y) / sw;
+      const c = (b0x - r0x) / ih;
+      const d = (b0y - r0y) / ih;
+      if (!Number.isFinite(a) || !Number.isFinite(d) || Math.abs(a * d - b * c) < 1e-4) continue;
+
+      ctx.save();
+      ctx.transform(a, b, c, d, r0x, r0y);
+      ctx.drawImage(src, sx, 0, sw, ih, 0, 0, sw, ih);
+      ctx.restore();
+    }
+
+    if (fogAmount > 0.04) {
+      ctx.globalAlpha = clamp(fogAmount * 0.72, 0, 0.72);
+      ctx.fillStyle = fogColor;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
   }
 
   _drawPerspectiveQuadTexture(ctx, img, nInX, nBotY, fInX, fBotY, fTopY, nTopY, u0, u1, v0, v1, fogColor, fogAmount, strips = 36, nearScale = 0, farScale = 0, srcU0 = 0, srcU1 = 1) {

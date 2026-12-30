@@ -1058,6 +1058,55 @@ export class Road {
     const skipRightAt = (u) =>
       (u >= 0.26 && u < 0.52) || (u >= 0.706 && u < 0.92);
 
+    const pushSecondRowIrkutsk = (seg, idx, side, u, fgSpec) => {
+      const isSovietAve = u >= 0.25 && u < 0.706;
+      if (!isSovietAve && (idx % 3) === 1) return;
+      const bgSpan = Math.min(11, Math.max(6, mainEndIdx - idx - 2));
+      if (bgSpan < 6) return;
+      const bgOffset = Number((fgSpec.offset + fgSpec.width + 0.65).toFixed(2));
+      const bgPick = (idx + (side > 0 ? 1 : 0)) % 3;
+      let bgType = 'khrushchevka_panel';
+      let bgFloors = 5;
+      let bgHeight = 3950 + ((idx * 137) % 500);
+      if (isSovietAve) {
+        if (bgPick === 1) {
+          bgType = 'khrushchevka_brick';
+          bgFloors = 5;
+          bgHeight = 3900 + ((idx * 173) % 520);
+        } else if (bgPick === 2) {
+          bgType = 'stalinka_4f';
+          bgFloors = 4;
+          bgHeight = 3950 + ((idx * 191) % 500);
+        }
+      } else {
+        if (bgPick === 0) {
+          bgType = 'stalinka_4f';
+          bgFloors = 4;
+          bgHeight = 3650 + ((idx * 149) % 300);
+        } else if (bgPick === 1) {
+          bgType = (idx % 2 === 0) ? 'khrushchevka_panel' : 'khrushchevka_brick';
+          bgFloors = 5;
+          bgHeight = 3600 + ((idx * 167) % 350);
+        } else {
+          bgType = 'irkutsk_terem_2f';
+          bgFloors = 2;
+          bgHeight = 2650;
+        }
+      }
+      seg.buildings3D.push({
+        side,
+        span: bgSpan,
+        offset: bgOffset,
+        width: 1.22,
+        height: bgHeight,
+        type: bgType,
+        floors: bgFloors,
+        variant: idx % 3,
+        shopType: null,
+        seed: idx * 23 + (side > 0 ? 11 : 5),
+      });
+    };
+
     // Left side builds all through town, open for width transition (0.26..0.29),
     // Eternal Flame Memorial Plaza (0.328..0.372), and Baikalskoye Koltso + GES Dam (0.706..0.92)
     let nextLeft = startBuild;
@@ -1072,6 +1121,7 @@ export class Road {
       const spec = pickIrkutskBuildingType(u);
       const span = Math.min(spec.span, Math.max(4, mainEndIdx - nextLeft - 2));
       if (span < 4) break;
+      pushSecondRowIrkutsk(seg, nextLeft, -1, u, spec);
       seg.buildings3D.push({
         side: -1,
         span,
@@ -1118,6 +1168,7 @@ export class Road {
       const spec = pickIrkutskBuildingType(u);
       const span = Math.min(spec.span, Math.max(4, mainEndIdx - nextRight - 2));
       if (span < 4) break;
+      pushSecondRowIrkutsk(seg, nextRight, 1, u, spec);
       seg.buildings3D.push({
         side: 1,
         span,
@@ -2567,17 +2618,67 @@ export class Road {
             type: 'retro_tower_3d',
             seed: k * 13 + (side > 0 ? 5 : 1),
           });
-          // Front Art-Deco arcade/hotel or mid tower
-          const isTower = (rStep + (side > 0 ? 1 : 0)) % 2 === 0;
-          s.buildings3D.push({
-            side,
-            span: isTower ? 9 : 10,
-            offset: 2.02 + (rStep % 2) * 0.14,
-            width: isTower ? 1.04 : 1.18,
-            height: isTower ? (4100 + (rStep % 3) * 550) : (3200 + (rStep % 2) * 450),
-            type: isTower ? 'retro_tower_3d' : 'retro_arcade_3d',
-            seed: k * 19 + (side > 0 ? 9 : 3),
-          });
+          // Front echelon: Retrowave neon-outlined Siberian izbas, terems, 5F panelki & occasional arcades!
+          const slot = (rStep * 3 + (side > 0 ? 1 : 0)) % 5;
+          if (slot === 0) {
+            s.buildings3D.push({
+              side,
+              span: 8 + (rStep % 2),
+              offset: 1.94 + (rStep % 2) * 0.08,
+              width: 1.05,
+              height: 2040,
+              type: (rStep + (side > 0 ? 1 : 0)) % 2 === 0 ? 'wooden_izba_3d' : 'izba_carved_1f',
+              neonOutline: '#00f5ff',
+              neonSecondary: '#ff2ea6',
+              seed: k * 19 + (side > 0 ? 9 : 3),
+            });
+          } else if (slot === 1) {
+            s.buildings3D.push({
+              side,
+              span: 10 + (rStep % 2),
+              offset: 2.04 + (rStep % 2) * 0.08,
+              width: 1.15,
+              height: 3600,
+              type: 'khrushchevka_panel',
+              neonOutline: '#ff2ea6',
+              neonSecondary: '#b84dff',
+              seed: k * 19 + (side > 0 ? 9 : 3),
+            });
+          } else if (slot === 2) {
+            s.buildings3D.push({
+              side,
+              span: 9,
+              offset: 1.98 + (rStep % 2) * 0.08,
+              width: 1.08,
+              height: 2320,
+              type: 'irkutsk_terem_2f',
+              neonOutline: '#ff2ea6',
+              neonSecondary: '#00f5ff',
+              seed: k * 19 + (side > 0 ? 9 : 3),
+            });
+          } else if (slot === 3) {
+            s.buildings3D.push({
+              side,
+              span: 10 + (rStep % 2),
+              offset: 2.06,
+              width: 1.15,
+              height: 3600,
+              type: 'khrushchevka_brick',
+              neonOutline: '#00f5ff',
+              neonSecondary: '#ff2ea6',
+              seed: k * 19 + (side > 0 ? 9 : 3),
+            });
+          } else {
+            s.buildings3D.push({
+              side,
+              span: 10,
+              offset: 2.02 + (rStep % 2) * 0.10,
+              width: 1.18,
+              height: 3200 + (rStep % 2) * 450,
+              type: 'retro_arcade_3d',
+              seed: k * 19 + (side > 0 ? 9 : 3),
+            });
+          }
         }
         if (rStep % 3 === 1) {
           this._addSprite(k, 'retro_billboard', (rStep % 2 === 0 ? -1 : 1) * 1.56, 1.05);

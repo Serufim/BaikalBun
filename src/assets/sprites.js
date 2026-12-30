@@ -7,7 +7,7 @@ function makeCanvas(w, h) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingEnabled = false;
   return { canvas, ctx, w, h };
 }
@@ -2447,6 +2447,54 @@ const VEHICLE_PHOTO_SPECS = {
       },
     ],
   },
+  skoda_yeti_5l: {
+    prefix: 'yeti',
+    aspectY: 1.14,
+    files: ['./assets/yeti_s0_pixel.png', './assets/yeti_s1_pixel.png', './assets/yeti_s2_pixel.png', './assets/yeti_s3_pixel.png'],
+    roofPalette: { outline: '#1b121c', base: '#1e4268', hi: '#32679c', spec: '#7db4e8', sunroof: null, hasRails: true },
+    meta: [
+      {
+        // s0: 244x192 straight rear (K.Bear & twin left chrome exhaust baked in)
+        plate: null,
+        exhaustBaked: true,
+        exhaustRight: { x: 63, y: 165 },
+        exhaustMirrorRight: { x: 63, y: 165 },
+        lights: [{ x: 24, y: 87, rx: 14, ry: 16 }, { x: 219, y: 87, rx: 14, ry: 16 }],
+        centerBrake: { x: 122, y: 26 },
+        roofSpan: { x0: 44, x1: 199, yTop: 19 },
+      },
+      {
+        // s1: 262x192 subtle right turn (~10 deg); left-side exhaust mirrored safely via right bumper offset
+        plate: { tl: [58, 99], tr: [111, 99], bl: [58, 109], br: [111, 109] },
+        exhaustBaked: false,
+        exhaustRight: { x: 46, y: 162 },
+        exhaustMirrorRight: { x: 124, y: 162 },
+        lights: [{ x: 14, y: 87, rx: 9, ry: 15 }, { x: 166, y: 86, rx: 14, ry: 16 }],
+        centerBrake: { x: 91, y: 26 },
+        roofSpan: { x0: 37, x1: 188, yTop: 19 },
+      },
+      {
+        // s2: 284x192 medium right turn (~18 deg)
+        plate: { tl: [55, 100], tr: [108, 100], bl: [55, 109], br: [108, 109] },
+        exhaustBaked: false,
+        exhaustRight: { x: 44, y: 162 },
+        exhaustMirrorRight: { x: 120, y: 162 },
+        lights: [{ x: 13, y: 85, rx: 8, ry: 14 }, { x: 163, y: 85, rx: 15, ry: 16 }],
+        centerBrake: { x: 88, y: 25 },
+        roofSpan: { x0: 39, x1: 194, yTop: 18 },
+      },
+      {
+        // s3: 310x192 wide right turn (~26 deg)
+        plate: { tl: [51, 100], tr: [103, 100], bl: [51, 109], br: [103, 109] },
+        exhaustBaked: false,
+        exhaustRight: { x: 40, y: 161 },
+        exhaustMirrorRight: { x: 114, y: 161 },
+        lights: [{ x: 12, y: 86, rx: 8, ry: 14 }, { x: 158, y: 84, rx: 15, ry: 16 }],
+        centerBrake: { x: 87, y: 25 },
+        roofSpan: { x0: 41, x1: 201, yTop: 17 },
+      },
+    ],
+  },
 };
 
 function drawHillRoofReveal(ctx, spec, meta, mapPt, absS, mirror, pitchIndex) {
@@ -4569,6 +4617,78 @@ export function createSpriteAtlas() {
     }
   }
 
+  // Zero-quota Retrowave synthwave grading for existing izbas, terems & panelki!
+  const bakeRetrowaveBuildingTexture = (srcTex, accentRgb = [0, 245, 255]) => {
+    if (!srcTex || !srcTex.canvas || srcTex.w < 4 || srcTex.h < 4) return null;
+    const w = srcTex.w;
+    const h = srcTex.h;
+    const c = makeCanvas(w, h);
+    c.ctx.drawImage(srcTex.canvas, 0, 0, w, h);
+    const img = c.ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    const [ar, ag, ab] = accentRgb;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3];
+      if (a < 16) continue;
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      const warmth = (r - b) / 255;
+      const sat = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+      if (lum > 0.62 && warmth > 0.14) {
+        // Lit warm windows / trim -> glowing neon amber-pink
+        d[i] = Math.min(255, Math.round(185 + lum * 70));
+        d[i + 1] = Math.min(255, Math.round(70 + lum * 120));
+        d[i + 2] = Math.min(255, Math.round(170 + lum * 80));
+      } else if (lum > 0.72 && sat < 0.28) {
+        // Crisp light frames/shutters/cornices -> glowing synthwave cyan/accent rim
+        d[i] = Math.min(255, Math.round(ar * 0.72 + 70 * lum));
+        d[i + 1] = Math.min(255, Math.round(ag * 0.72 + 70 * lum));
+        d[i + 2] = Math.min(255, Math.round(ab * 0.80 + 55 * lum));
+      } else {
+        // Preserve logs, carved frames & concrete panel seams inside deep midnight-indigo/violet!
+        const shade = Math.pow(Math.max(0.02, lum), 1.15);
+        d[i] = Math.min(255, Math.round(14 + shade * 68 + shade * ar * 0.14));
+        d[i + 1] = Math.min(255, Math.round(8 + shade * 30 + shade * ag * 0.12));
+        d[i + 2] = Math.min(255, Math.round(32 + shade * 112 + shade * ab * 0.16));
+      }
+    }
+    c.ctx.putImageData(img, 0, 0);
+    return {
+      canvas: c.canvas,
+      w,
+      h,
+      loaded: true,
+      wallStartFrac: srcTex.wallStartFrac,
+      wallLeftFrac: srcTex.wallLeftFrac,
+      wallRightFrac: srcTex.wallRightFrac,
+      hasIntegratedRoof: srcTex.hasIntegratedRoof,
+    };
+  };
+  const retroBuildingPairs = [
+    ['facade_retro_izba', 'facade_izba', [0, 245, 255]],
+    ['endwall_retro_izba', 'endwall_izba', [0, 245, 255]],
+    ['facade_retro_izba_carved', 'facade_izba_carved', [0, 245, 255]],
+    ['endwall_retro_izba_carved', 'endwall_izba_carved', [0, 245, 255]],
+    ['facade_retro_terem', 'facade_terem', [255, 46, 166]],
+    ['endwall_retro_terem', 'endwall_terem', [255, 46, 166]],
+    ['facade_retro_panelka', 'facade_khrush_panel', [255, 46, 166]],
+    ['endwall_retro_panelka', 'endwall_khrush_panel', [255, 46, 166]],
+    ['facade_retro_brick', 'facade_khrush_brick', [0, 245, 255]],
+    ['endwall_retro_brick', 'endwall_khrush_brick', [0, 245, 255]],
+  ];
+  const refreshRetroBuildingTexture = (dstKey) => {
+    const entry = retroBuildingPairs.find(([k]) => k === dstKey);
+    if (!entry) return;
+    const [, srcKey, rgb] = entry;
+    const baked = bakeRetrowaveBuildingTexture(atlas[srcKey], rgb);
+    if (baked) atlas[dstKey] = baked;
+  };
+  for (const [dstKey] of retroBuildingPairs) {
+    refreshRetroBuildingTexture(dstKey);
+  }
+
   // Asynchronously load the realistic pixelated assets!
   if (typeof Image !== 'undefined') {
     loadSpriteInPlace(greekHead, './assets/greek_head_pixel.png', false);
@@ -4581,8 +4701,8 @@ export function createSpriteAtlas() {
     loadSpriteInPlace(atlas.babr, './assets/babr_pixel.png', false);
     loadSpriteInPlace(atlas.stilt_tree_1, './assets/stilt_tree_pixel.png', false, () => rebuildOlkhonWalls());
     loadSpriteInPlace(atlas.stilt_tree_2, './assets/stilt_tree_pixel.png', true, () => rebuildOlkhonWalls());
-    loadSpriteInPlace(atlas.facade_izba, './assets/facade_izba_pixel.png', false);
-    loadSpriteInPlace(atlas.facade_terem, './assets/facade_terem_pixel.png', false);
+    loadSpriteInPlace(atlas.facade_izba, './assets/facade_izba_pixel.png', false, () => refreshRetroBuildingTexture('facade_retro_izba'));
+    loadSpriteInPlace(atlas.facade_terem, './assets/facade_terem_pixel.png', false, () => refreshRetroBuildingTexture('facade_retro_terem'));
     loadSpriteInPlace(atlas.facade_stalinka, './assets/facade_stalinka_pixel.png', false, (loadedTarget) => {
       // Derive terracotta-rose & cream-sage neoclassical variants directly from crisp Nano Banana Stalinka!
       const tc = buildStalinkaColorVariant(loadedTarget.canvas, 'terracotta');
@@ -4627,15 +4747,17 @@ export function createSpriteAtlas() {
     loadSpriteInPlace(atlas.facade_gov_6f, './assets/facade_gov_6f_pixel.png', false, (t) => {
       t._externalLoaded = true;
     });
-    loadSpriteInPlace(atlas.facade_khrush_panel, './assets/facade_khrush_panel_pixel.png', false);
-    loadSpriteInPlace(atlas.facade_khrush_brick, './assets/facade_khrush_brick_pixel.png', false);
+    loadSpriteInPlace(atlas.facade_khrush_panel, './assets/facade_khrush_panel_pixel.png', false, () => refreshRetroBuildingTexture('facade_retro_panelka'));
+    loadSpriteInPlace(atlas.facade_khrush_brick, './assets/facade_khrush_brick_pixel.png', false, () => refreshRetroBuildingTexture('facade_retro_brick'));
 
     // Load genuine Nano Banana end-walls (zero HTTP 404s; derive terracotta/cream Stalinka variants!)
     loadSpriteInPlace(atlas.endwall_izba, './assets/endwall_izba_pixel.png', false, (t) => {
       t.hasIntegratedRoof = true;
+      refreshRetroBuildingTexture('endwall_retro_izba');
     });
     loadSpriteInPlace(atlas.endwall_terem, './assets/endwall_terem_pixel.png', false, (t) => {
       t.hasIntegratedRoof = true;
+      refreshRetroBuildingTexture('endwall_retro_terem');
     });
     loadSpriteInPlace(atlas.endwall_stalinka, './assets/endwall_stalinka_pixel.png', false, (t) => {
       t.hasIntegratedRoof = true;
@@ -4682,9 +4804,11 @@ export function createSpriteAtlas() {
     });
     loadSpriteInPlace(atlas.endwall_khrush_brick, './assets/endwall_khrush_brick_pixel.png', false, (t) => {
       t.hasIntegratedRoof = true;
+      refreshRetroBuildingTexture('endwall_retro_brick');
     });
     loadSpriteInPlace(atlas.endwall_khrush_panel, './assets/endwall_khrush_panel_pixel.png', false, (t) => {
       t.hasIntegratedRoof = true;
+      refreshRetroBuildingTexture('endwall_retro_panelka');
     });
   }
 
@@ -4847,7 +4971,7 @@ export function createSpriteAtlas() {
   });
 
   // Zero-quota Olkhon sandy stilt-pine forest wall curtain (4 variants baked from stilt_tree_1/2!)
-  const bakeOlkhonPineWall = (seed) => {
+  function bakeOlkhonPineWall(seed) {
     const W = 320, H = 148;
     const c = makeCanvas(W, H);
     const x = c.ctx;
@@ -4888,12 +5012,12 @@ export function createSpriteAtlas() {
   for (let i = 0; i < 4; i++) {
     atlas[`olkhon_pine_wall_${i}`] = bakeOlkhonPineWall(i);
   }
-  const rebuildOlkhonWalls = () => {
+  function rebuildOlkhonWalls() {
     if (!atlas.stilt_tree_1.loaded && !atlas.stilt_tree_2.loaded) return;
     for (let i = 0; i < 4; i++) {
       atlas[`olkhon_pine_wall_${i}`] = bakeOlkhonPineWall(i);
     }
-  };
+  }
 
   // Zero-quota 16-bit crystal Baikal Ice Town facade & sculptures (translucent turquoise-cyan + warm amber/LED uplight!)
   const bakeIceIzbaFacade = () => {
@@ -5092,30 +5216,62 @@ export function createSpriteAtlas() {
     });
     atlas.facade_izba_mansion = { canvas: makeCanvas(1, 1).canvas, w: 1, h: 1, loaded: false };
     atlas.endwall_izba_mansion = { canvas: makeCanvas(1, 1).canvas, w: 1, h: 1, loaded: false };
+    atlas.roof_izba_mansion = null;
     loadSpriteInPlace(atlas.facade_izba_mansion, './assets/facade_izba_mansion_pixel.png', false, (loaded) => {
-      loaded.wallStartFrac = 0.14;
-      loaded.wallLeftFrac = 0.07;
-      loaded.wallRightFrac = 0.93;
-      const ew = composeEndwallBays(loaded.canvas, [0.36, 0.62], [0.64, 0.90], 0.14, 0.99, 112, 192);
+      const origCanvas = loaded.canvas;
+      const origW = loaded.w;
+      const origH = loaded.h;
+      const ew = composeEndwallBays(origCanvas, [0.36, 0.62], [0.64, 0.90], 0.14, 0.99, 112, 192);
       ew.wallStartFrac = 0.04;
       ew.wallLeftFrac = 0;
       ew.wallRightFrac = 1;
       ew.hasIntegratedRoof = false;
       atlas.endwall_izba_mansion = ew;
+      atlas.roof_izba_mansion = cropCanvasRegion(origCanvas, 0.30, 0.03, 0.74, 0.135, 96, 36);
+      const wallOnly = cropCanvasRegion(origCanvas, 0.07, 0.14, 0.93, 1.0, origW, Math.round(origH * 0.86));
+      loaded.canvas = wallOnly.canvas;
+      loaded.w = wallOnly.w;
+      loaded.h = wallOnly.h;
+      loaded.wallStartFrac = 0.0;
+      loaded.wallLeftFrac = 0.0;
+      loaded.wallRightFrac = 1.0;
     });
     atlas.facade_izba_carved = { canvas: makeCanvas(1, 1).canvas, w: 1, h: 1, loaded: false };
     atlas.endwall_izba_carved = { canvas: makeCanvas(1, 1).canvas, w: 1, h: 1, loaded: false };
+    atlas.roof_izba_carved = null;
     loadSpriteInPlace(atlas.facade_izba_carved, './assets/facade_izba_carved_pixel.png', false, (loaded) => {
-      loaded.wallStartFrac = 0.28;
-      loaded.wallLeftFrac = 0.08;
-      loaded.wallRightFrac = 0.92;
-      const ew = composeEndwallBays(loaded.canvas, [0.10, 0.34], [0.66, 0.90], 0.28, 0.99, 112, 134);
+      const origCanvas = loaded.canvas;
+      const origW = loaded.w;
+      const origH = loaded.h;
+      const ew = composeEndwallBays(origCanvas, [0.10, 0.34], [0.66, 0.90], 0.28, 0.99, 112, 134);
       ew.wallStartFrac = 0.04;
       ew.wallLeftFrac = 0;
       ew.wallRightFrac = 1;
       ew.hasIntegratedRoof = false;
       atlas.endwall_izba_carved = ew;
+      atlas.roof_izba_carved = cropCanvasRegion(origCanvas, 0.25, 0.04, 0.75, 0.24, 96, 48);
+      const wallOnly = cropCanvasRegion(origCanvas, 0.07, 0.245, 0.93, 1.0, origW, Math.round(origH * 0.755));
+      loaded.canvas = wallOnly.canvas;
+      loaded.w = wallOnly.w;
+      loaded.h = wallOnly.h;
+      loaded.wallStartFrac = 0.0;
+      loaded.wallLeftFrac = 0.0;
+      loaded.wallRightFrac = 1.0;
+      refreshRetroBuildingTexture('facade_retro_izba_carved');
+      refreshRetroBuildingTexture('endwall_retro_izba_carved');
     });
+
+    // Newly sliced 2x2 Retrowave & Vaporwave 3D Building Facades
+    loadSpriteInPlace(atlas.facade_retro_tower, './assets/facade_retro_tower_pixel.png', false);
+    loadSpriteInPlace(atlas.facade_retro_arcade, './assets/facade_retro_arcade_pixel.png', false);
+    loadSpriteInPlace(atlas.facade_vapor_plaza, './assets/facade_vapor_plaza_pixel.png', false);
+    loadSpriteInPlace(atlas.facade_vapor_atrium, './assets/facade_vapor_atrium_pixel.png', false);
+
+    // Newly sliced 2x2 Baikal Wildlife & Props
+    loadSpriteInPlace(atlas.babr_runner_0, './assets/babr_runner_0_pixel.png', false);
+    loadSpriteInPlace(atlas.babr_runner_1, './assets/babr_runner_1_pixel.png', false);
+    loadSpriteInPlace(atlas.nerpa_rock, './assets/nerpa_rock_pixel.png', false);
+    loadSpriteInPlace(atlas.sup_rider, './assets/sup_rider_pixel.png', false);
 
     // 1 ritual pole PNG -> 5 Tibetan-Buryat birth-year/element flag colors (0 extra Nano Banana calls!)
     const sergeMaster = { canvas: makeCanvas(1, 1).canvas, w: 1, h: 1, loaded: false };

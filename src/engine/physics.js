@@ -159,6 +159,8 @@ export function createPlayerState({ mode = 'ARCADE', gearbox = 'AT', vehicleId =
     damageFlash: 0,
     glitchIntensity: 0,
     glitchTimer: 0,
+    recentHitTimer: 0,
+    hpRegenDelay: 0,
     dying: false,
     deathAnimTimer: 0,
     gameOverReason: null,
@@ -224,11 +226,19 @@ export function applyCollisionDamage(player, impactIntensity = 0.5, callbacks = 
   if (!player || player.finished || player.gameOver || player.dying) return;
   const intensity = clamp(impactIntensity, 0.1, 1.0);
   if (player.mode === 'ARCADE') {
+    const maxHp = player.maxHealth || 100;
+    const wasRecentlyHit = (player.recentHitTimer || 0) > 0;
     const dmg = Math.max(4, Math.round(intensity * 28));
-    player.health = Math.max(0, (player.health ?? 100) - dmg);
-    player.damageFlash = Math.min(1, Math.max(player.damageFlash || 0, 0.45 + intensity * 0.55));
-    player.glitchIntensity = Math.min(1, Math.max(player.glitchIntensity || 0, 0.35 + intensity * 0.65));
-    player.glitchTimer = Math.max(player.glitchTimer || 0, 1.35 + intensity * 0.85);
+    player.health = Math.max(0, (player.health ?? maxHp) - dmg);
+    const inRedZone = player.health <= maxHp * 0.30;
+    player.recentHitTimer = 10.0;
+    player.hpRegenDelay = 2.5;
+    player.damageFlash = Math.min(0.65, Math.max(player.damageFlash || 0, 0.28 + intensity * 0.35));
+    // Trigger mild VHS glitch ONLY on a 2nd hit within 10s OR when HP enters the red zone (<= 30%)!
+    if (wasRecentlyHit || inRedZone) {
+      player.glitchIntensity = Math.min(0.45, Math.max(player.glitchIntensity || 0, 0.20 + intensity * 0.24));
+      player.glitchTimer = Math.max(player.glitchTimer || 0, 1.15 + intensity * 0.55);
+    }
     if (player.health <= 0) {
       player.dying = true;
       player.deathAnimTimer = 0.001;
@@ -283,6 +293,14 @@ export function updatePlayer(player, input, road, dt, callbacks = {}) {
   player.screenShake = Math.max(0, (player.screenShake || 0) - dt * 2.8);
   if (!player.dying) {
     player.damageFlash = Math.max(0, (player.damageFlash || 0) - dt * 0.85);
+    player.recentHitTimer = Math.max(0, (player.recentHitTimer || 0) - dt);
+    player.hpRegenDelay = Math.max(0, (player.hpRegenDelay || 0) - dt);
+    if (player.mode === 'ARCADE' && !player.finished && !player.gameOver && player.hpRegenDelay <= 0) {
+      const maxHp = player.maxHealth || 100;
+      if ((player.health ?? maxHp) < maxHp) {
+        player.health = Math.min(maxHp, (player.health ?? maxHp) + 2.5 * dt);
+      }
+    }
     player.glitchTimer = Math.max(0, (player.glitchTimer || 0) - dt);
     if (player.glitchTimer <= 0) {
       player.glitchIntensity = Math.max(0, (player.glitchIntensity || 0) - dt * 1.4);
@@ -887,7 +905,8 @@ export function updatePlayer(player, input, road, dt, callbacks = {}) {
     }
     if (player.mode === 'ARCADE') {
       player.time += CHECKPOINT_BONUS;
-      player.health = Math.min(player.maxHealth || 100, (player.health ?? 100) + 25);
+      const maxHp = player.maxHealth || 100;
+      player.health = Math.min(maxHp, (player.health ?? maxHp) + Math.round(maxHp * 0.50));
     }
     player.score += 1000;
     player.checkpointFlash = 1.0;

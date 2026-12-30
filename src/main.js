@@ -150,7 +150,10 @@ let player = createPlayerState({
   gearbox: menuState.gearbox,
   vehicleId: menuState.vehicleId,
 });
-road.reset('FREE');
+const initialBiome = LINEAR_ROUTE.includes(menuState.startBiomeId) ? menuState.startBiomeId : 'irkutsk';
+road.reset('FREE', initialBiome);
+player.biomeId = initialBiome;
+renderer.resetBiome(initialBiome);
 
 let timeSec = 0;
 let accumulator = 0;
@@ -396,6 +399,7 @@ function startRace(overrides = {}) {
     const startBiome = LINEAR_ROUTE.includes(menuState.startBiomeId) ? menuState.startBiomeId : 'irkutsk';
     const startStage = LINEAR_ROUTE.indexOf(startBiome) + 1;
     road.reset(activeMode, startBiome);
+    renderer.resetBiome(startBiome);
     player = createPlayerState({
       mode: activeMode,
       gearbox: menuState.gearbox,
@@ -414,15 +418,18 @@ function startRace(overrides = {}) {
 function returnToTitle() {
   settingsOpen = false;
   settingsPausedGame = false;
-  road.reset('FREE', 'irkutsk');
+  const startBiome = LINEAR_ROUTE.includes(menuState.startBiomeId) ? menuState.startBiomeId : 'irkutsk';
+  road.reset('FREE', startBiome);
+  renderer.resetBiome(startBiome);
   player = createPlayerState({
     mode: 'FREE',
     gearbox: menuState.gearbox,
     vehicleId: menuState.vehicleId,
   });
+  player.biomeId = startBiome;
   gameState = 'TITLE';
   menuState.selectedRow = 6;
-  if (typeof audio.setBiome === 'function') audio.setBiome('irkutsk');
+  if (typeof audio.setBiome === 'function') audio.setBiome(startBiome);
   updateDomLabels();
 }
 
@@ -952,15 +959,18 @@ function renderFrame(dt = STEP) {
   if (gameState === 'PLAYING' && activeMode !== 'FREEROAM3D') {
     if (player.mode === 'ARCADE') {
       const hpRatio = Math.max(0, Math.min(1, (player.health ?? 100) / (player.maxHealth || 100)));
-      const lowHpBlood = hpRatio < 0.35
-        ? ((0.35 - hpRatio) / 0.35) * (0.42 + 0.18 * Math.sin(timeSec * 8))
+      const lowHpBlood = hpRatio < 0.30
+        ? ((0.30 - hpRatio) / 0.30) * (0.30 + 0.12 * Math.sin(timeSec * 8))
         : 0;
       const blood = player.dying
         ? 0.95
         : Math.max(0, Math.min(1, Math.max(player.damageFlash || 0, lowHpBlood)));
+      const redZoneGlitch = hpRatio <= 0.30
+        ? (0.14 + ((0.30 - hpRatio) / 0.30) * 0.20)
+        : 0;
       const glitch = player.dying
         ? 1.0
-        : Math.max(0, Math.min(1, (player.glitchIntensity || 0) + (hpRatio < 0.25 ? 0.14 : 0)));
+        : Math.max(0, Math.min(0.48, Math.max(player.glitchIntensity || 0, redZoneGlitch)));
       const staticFill = player.dying
         ? Math.max(0, Math.min(1, (player.deathAnimTimer || 0) / 1.35))
         : 0;
@@ -1049,6 +1059,7 @@ function setBiomeDebug(biomeId, stage = 1) {
   player.finished = false;
   player.gameOver = false;
   player.time = Math.max(player.time, INITIAL_TIME);
+  renderer.resetBiome(targetBiome);
   if (typeof audio.setBiome === 'function') audio.setBiome(targetBiome);
   updateDomLabels();
   void getForkChoices;
@@ -1154,7 +1165,7 @@ if (typeof window !== 'undefined' && window.location && window.location.search) 
     const qBiome = rawBiome === 'bokhan' ? 'taiga' : rawBiome;
     const raceMode = qMode === 'arcade' ? 'ARCADE' : 'FREE';
     if (qBiome || qMode === 'arcade') {
-      startRace({ mode: raceMode });
+      startRace(qBiome && LINEAR_ROUTE.includes(qBiome) ? { mode: raceMode, startBiomeId: qBiome } : { mode: raceMode });
       if (qBiome) setBiomeDebug(qBiome, qBiome === 'irkutsk' ? 1 : 2);
     }
   }
