@@ -4456,9 +4456,10 @@ export class Renderer {
     if (facadeTex) {
       // ONLY wooden izbas & terem have pitched roofs; merchant_2f uses flat-balustrade Stalinka facade!
       const isPitchedRoof = b.type === 'wooden_izba_3d' || b.type === 'irkutsk_terem_2f' || b.type === 'izba_mansion_2f' || b.type === 'izba_carved_1f';
-      const wallStart = clamp(facadeTex.wallStartFrac || 0.16, 0.04, 0.52);
+      const rawWallStart = facadeTex.wallStartFrac !== undefined ? facadeTex.wallStartFrac : 0.16;
+      const wallStart = clamp(rawWallStart, 0, 0.52);
       // Align solid opaque wall [wallStart..1.0] flush to [v=1.0..0.0] while transparent roofs/spires rise upward!
-      const roofV = clamp(1.0 / (1.0 - wallStart), 1.06, 1.65);
+      const roofV = wallStart <= 0.005 ? 1.0 : clamp(1.0 / (1.0 - wallStart), 1.06, 1.65);
 
       const endKeyPre = b.type === 'wooden_izba_3d'
         ? 'endwall_izba'
@@ -4489,7 +4490,7 @@ export class Renderer {
         ? (endWallStartPre / Math.max(0.45, 1 - endWallStartPre))
         : clamp(roofV - 1.0, 0.16, 0.27);
       const peakRatio = isPitchedRoof
-        ? (b.type === 'izba_carved_1f' ? 0.28 : b.type === 'izba_mansion_2f' ? 0.20 : integratedPeak)
+        ? (b.type === 'izba_carved_1f' ? 0.36 : b.type === 'izba_mansion_2f' ? 0.28 : integratedPeak)
         : clamp(roofV - 1.0, 0.16, 0.27);
       const peakH = fHNear * peakRatio;
       const fPeakH = fHFar * peakRatio;
