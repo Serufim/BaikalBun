@@ -5,7 +5,7 @@ import { getVehicle } from '../vehicles.js';
 import { MidiMusicPlayer, BIOME_TO_TRACK, TRACK_SHORT_LABELS } from './midiMusic.js';
 
 // Pre-rendered offline tracks (higher-quality DSP mixes); others fall back to live WebAudio MIDI.
-const RENDERED_TRACK_FILES = {
+export const RENDERED_TRACK_FILES = {
   IRKUTSK: './assets/music/irkutsk_phonk.mp3',
   BOKHAN: './assets/music/bokhan_road.mp3',
   BAIKAL: './assets/music/baikal_wave.mp3',
@@ -64,13 +64,53 @@ export class AudioEngine {
     this.hasCustomTrack = false;
 
     this.renderedBuffers = new Map();
+    this.renderedRawBuffers = new Map();
     this.renderedPromises = new Map();
+    this._decodeCtx = null;
     this.renderedSource = null;
     this.renderedTrack = null;
     this._trackRequestId = 0;
   }
 
+  async preloadMusic(onProgress) {
+    const entries = Object.entries(RENDERED_TRACK_FILES);
+    let done = 0;
+    for (const [track, url] of entries) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const ab = await res.arrayBuffer();
+        let decodeCtx = this.ctx || this._decodeCtx;
+        if (!decodeCtx) {
+          const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (OAC) decodeCtx = new OAC(2, 1, 44100);
+          else if (AC) decodeCtx = new AC();
+          this._decodeCtx = decodeCtx;
+        }
+        let buffer = null;
+        if (decodeCtx) {
+          buffer = await new Promise((resolve) => {
+            try {
+              const maybe = decodeCtx.decodeAudioData(ab, resolve, () => resolve(null));
+              if (maybe && typeof maybe.then === 'function') maybe.then(resolve).catch(() => resolve(null));
+            } catch {
+              resolve(null);
+            }
+          });
+        }
+        if (buffer) this.renderedBuffers.set(track, buffer);
+        else this.renderedRawBuffers.set(track, ab);
+      } catch {
+        // Keep live MIDI fallback for this track if preload fails
+      }
+      done++;
+      if (onProgress) onProgress(done, entries.length, track);
+    }
+  }
+
   unlock() {
+    const wasUnlocked = this.unlocked;
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
@@ -87,10 +127,11 @@ export class AudioEngine {
     }
 
     this.unlocked = true;
-    this._restartRadioLoop();
-
-    if (this.radioMode === 'CUSTOM' && this.customAudio && !this.muted) {
-      this.customAudio.play().catch(() => {});
+    if (!wasUnlocked) {
+      this._restartRadioLoop();
+      if (this.radioMode === 'CUSTOM' && this.customAudio && !this.muted) {
+        this.customAudio.play().catch(() => {});
+      }
     }
   }
 
@@ -476,6 +517,22 @@ export class AudioEngine {
     };
     if (cached) {
       start(cached);
+      return true;
+    }
+    const raw = this.renderedRawBuffers.get(track);
+    if (raw) {
+      this.renderedRawBuffers.delete(track);
+      this.ctx.decodeAudioData(raw.slice(0))
+        .then((decoded) => {
+          this.renderedBuffers.set(track, decoded);
+          start(decoded);
+        })
+        .catch(() => {
+          if (requestId === this._trackRequestId && this.midiPlayer) {
+            this.midiPlayer.setMuted(this.muted);
+            this.midiPlayer.play(track);
+          }
+        });
       return true;
     }
     let promise = this.renderedPromises.get(track);

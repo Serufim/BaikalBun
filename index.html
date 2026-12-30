@@ -4,8 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>BAIKALBUN — Retro Arcade Racer</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23200a3a'/%3E%3Crect x='3' y='4' width='10' height='8' fill='%23ff3fa4'/%3E%3C/svg%3E" />
   </head>
   <body>
+    <div id="loading-screen">
+      <div class="load-kicker">BAIKALBUN // 199X</div>
+      <div class="load-title">ЗАГРУЗКА ТРАССЫ</div>
+      <div class="load-bar"><div id="loading-fill"></div></div>
+      <div class="load-row">
+        <span id="loading-status">ГРУЗИМ АССЕТЫ...</span>
+        <span id="loading-percent">0%</span>
+      </div>
+    </div>
     <div id="app">
       <div id="screen-shell">
         <canvas id="crt-canvas" width="1280" height="720"></canvas>

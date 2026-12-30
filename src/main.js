@@ -16,12 +16,13 @@ import { getBiome } from './world/biomes.js';
 import { LINEAR_ROUTE, getForkChoices } from './world/route.js';
 import { DEFAULT_VEHICLE_ID, normalizeVehicleId, cycleVehicleId } from './vehicles.js';
 import { createSpriteAtlas } from './assets/sprites.js';
+import { IMAGE_ASSETS } from './assets/manifest.js';
 import { Road } from './engine/road.js';
 import { createPlayerState, updatePlayer } from './engine/physics.js';
 import { updateTraffic } from './engine/traffic.js';
 import { Renderer } from './engine/renderer.js';
 import { CRTRenderer } from './engine/crt.js';
-import { AudioEngine } from './audio/synth.js';
+import { AudioEngine, RENDERED_TRACK_FILES } from './audio/synth.js';
 import { HUD } from './ui/hud.js';
 import { FreeRoam3D } from './freeroam/index.js';
 
@@ -107,6 +108,11 @@ const btnRadio = document.getElementById('btn-radio');
 const btnMute = document.getElementById('btn-mute');
 const inputMp3 = document.getElementById('input-mp3');
 const btnPause = document.getElementById('btn-pause');
+const loadingScreen = document.getElementById('loading-screen');
+const loadingFill = document.getElementById('loading-fill');
+const loadingStatus = document.getElementById('loading-status');
+const loadingPercent = document.getElementById('loading-percent');
+const preloadedImages = [];
 
 // Restore persisted settings
 const initialSettings = loadSavedSettings();
@@ -991,7 +997,67 @@ let hasRenderedFirstFrame = false;
 function frame(timestamp) {
   if (typeof document !== 'undefined' && document.hidden) {
     lastTimestamp = timestamp;
-    requestAnimationFrame(frame);
+    function preloadImage(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      preloadedImages.push(img);
+      resolve(true);
+    };
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
+}
+
+async function runBootPreload() {
+  const audioTotal = Object.keys(RENDERED_TRACK_FILES).length;
+  const total = IMAGE_ASSETS.length + audioTotal;
+  let imagesDone = 0;
+  let audioDone = 0;
+  const update = (label) => {
+    const done = Math.min(total, imagesDone + audioDone);
+    const pct = total > 0 ? Math.round((done / total) * 100) : 100;
+    if (loadingFill) loadingFill.style.width = `${pct}%`;
+    if (loadingPercent) loadingPercent.textContent = `${pct}%`;
+    if (loadingStatus) loadingStatus.textContent = label || `ГРУЗИМ БАЙКАЛ... ${done}/${total}`;
+  };
+  update();
+
+  const queue = IMAGE_ASSETS.slice();
+  const workers = Array.from({ length: 6 }, async () => {
+    while (queue.length > 0) {
+      const url = queue.shift();
+      await preloadImage(url);
+      imagesDone++;
+      update();
+    }
+  });
+  const audioJob = audio
+    .preloadMusic((done) => {
+      audioDone = done;
+      update(done >= audioTotal ? 'НАСТРАИВАЕМ РАДИО...' : 'КАЧАЕМ МУЗЫКУ...');
+    })
+    .catch(() => {
+      audioDone = audioTotal;
+      update();
+    });
+
+  await Promise.all([...workers, audioJob]);
+  update('ГОТОВО');
+  if (loadingScreen) {
+    loadingScreen.classList.add('done');
+    setTimeout(() => loadingScreen.remove(), 450);
+  }
+}
+
+async function boot() {
+  await runBootPreload();
+  lastTimestamp = performance.now();
+  requestAnimationFrame(frame);
+}
+
+void boot();
     return;
   }
 
@@ -1023,7 +1089,67 @@ function frame(timestamp) {
       }
     }
   }
+  function preloadImage(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      preloadedImages.push(img);
+      resolve(true);
+    };
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
+}
+
+async function runBootPreload() {
+  const audioTotal = Object.keys(RENDERED_TRACK_FILES).length;
+  const total = IMAGE_ASSETS.length + audioTotal;
+  let imagesDone = 0;
+  let audioDone = 0;
+  const update = (label) => {
+    const done = Math.min(total, imagesDone + audioDone);
+    const pct = total > 0 ? Math.round((done / total) * 100) : 100;
+    if (loadingFill) loadingFill.style.width = `${pct}%`;
+    if (loadingPercent) loadingPercent.textContent = `${pct}%`;
+    if (loadingStatus) loadingStatus.textContent = label || `ГРУЗИМ БАЙКАЛ... ${done}/${total}`;
+  };
+  update();
+
+  const queue = IMAGE_ASSETS.slice();
+  const workers = Array.from({ length: 6 }, async () => {
+    while (queue.length > 0) {
+      const url = queue.shift();
+      await preloadImage(url);
+      imagesDone++;
+      update();
+    }
+  });
+  const audioJob = audio
+    .preloadMusic((done) => {
+      audioDone = done;
+      update(done >= audioTotal ? 'НАСТРАИВАЕМ РАДИО...' : 'КАЧАЕМ МУЗЫКУ...');
+    })
+    .catch(() => {
+      audioDone = audioTotal;
+      update();
+    });
+
+  await Promise.all([...workers, audioJob]);
+  update('ГОТОВО');
+  if (loadingScreen) {
+    loadingScreen.classList.add('done');
+    setTimeout(() => loadingScreen.remove(), 450);
+  }
+}
+
+async function boot() {
+  await runBootPreload();
+  lastTimestamp = performance.now();
   requestAnimationFrame(frame);
+}
+
+void boot();
 }
 
 // Debug & verification API
@@ -1285,4 +1411,64 @@ if (typeof window !== 'undefined' && window.location && window.location.search) 
   }
 }
 
-requestAnimationFrame(frame);
+function preloadImage(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      preloadedImages.push(img);
+      resolve(true);
+    };
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
+}
+
+async function runBootPreload() {
+  const audioTotal = Object.keys(RENDERED_TRACK_FILES).length;
+  const total = IMAGE_ASSETS.length + audioTotal;
+  let imagesDone = 0;
+  let audioDone = 0;
+  const update = (label) => {
+    const done = Math.min(total, imagesDone + audioDone);
+    const pct = total > 0 ? Math.round((done / total) * 100) : 100;
+    if (loadingFill) loadingFill.style.width = `${pct}%`;
+    if (loadingPercent) loadingPercent.textContent = `${pct}%`;
+    if (loadingStatus) loadingStatus.textContent = label || `ГРУЗИМ БАЙКАЛ... ${done}/${total}`;
+  };
+  update();
+
+  const queue = IMAGE_ASSETS.slice();
+  const workers = Array.from({ length: 6 }, async () => {
+    while (queue.length > 0) {
+      const url = queue.shift();
+      await preloadImage(url);
+      imagesDone++;
+      update();
+    }
+  });
+  const audioJob = audio
+    .preloadMusic((done) => {
+      audioDone = done;
+      update(done >= audioTotal ? 'НАСТРАИВАЕМ РАДИО...' : 'КАЧАЕМ МУЗЫКУ...');
+    })
+    .catch(() => {
+      audioDone = audioTotal;
+      update();
+    });
+
+  await Promise.all([...workers, audioJob]);
+  update('ГОТОВО');
+  if (loadingScreen) {
+    loadingScreen.classList.add('done');
+    setTimeout(() => loadingScreen.remove(), 450);
+  }
+}
+
+async function boot() {
+  await runBootPreload();
+  lastTimestamp = performance.now();
+  requestAnimationFrame(frame);
+}
+
+void boot();

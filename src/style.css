@@ -147,3 +147,64 @@ body {
     padding: 3px 5px;
   }
 }
+
+
+#loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background:
+    radial-gradient(circle at 50% 42%, #281046 0%, #0d0618 58%, #030106 100%);
+  color: #f4e6ff;
+  font-family: 'Courier New', Courier, monospace;
+  letter-spacing: 1px;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+#loading-screen.done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#loading-screen .load-kicker {
+  color: #6df2ff;
+  font-size: 11px;
+  text-shadow: 0 0 8px rgba(109, 242, 255, 0.7);
+}
+
+#loading-screen .load-title {
+  color: #ffe066;
+  font-size: clamp(18px, 4vw, 30px);
+  font-weight: bold;
+  text-shadow: 0 0 12px rgba(255, 63, 164, 0.75);
+}
+
+#loading-screen .load-bar {
+  width: min(68vw, 420px);
+  height: 14px;
+  padding: 2px;
+  border: 1px solid rgba(186, 108, 255, 0.8);
+  background: rgba(18, 6, 34, 0.9);
+  box-shadow: 0 0 18px rgba(154, 62, 255, 0.35);
+}
+
+#loading-screen #loading-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #ff3fa4, #ffe066 55%, #6df2ff);
+  transition: width 0.12s linear;
+}
+
+#loading-screen .load-row {
+  width: min(68vw, 420px);
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #b89ad9;
+}
