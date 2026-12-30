@@ -1026,6 +1026,24 @@ export class Road {
         }
       }
     }
+
+    // Rule 4: No trees growing out of rocky mountain cliff slopes
+    const isTreeKey = (key) =>
+      key === 'pine' || key === 'larch' || key === 'birch' ||
+      key.startsWith('forest_wall_') || key.startsWith('stilt_tree_') ||
+      key.startsWith('olkhon_pine_wall_');
+    for (let i = startIdx; i <= mainEndIdx; i++) {
+      const seg = this.segments[i];
+      if (!seg || !seg.sprites || seg.sprites.length === 0) continue;
+      if (!seg.cliffLeft && !seg.cliffRight) continue;
+      seg.sprites = seg.sprites.filter((sp) => {
+        if (!sp || !isTreeKey(sp.key || '')) return true;
+        const off = sp.offset || 0;
+        if (seg.cliffLeft && off < 0) return false;
+        if (seg.cliffRight && off > 0) return false;
+        return true;
+      });
+    }
   }
 
   _buildIrkutskBuildings(startIdx, mainEndIdx, isFirst) {
@@ -1252,6 +1270,8 @@ export class Road {
       // Multi-row dense forest wall for Taiga & Serpentine (open clearings for Bokhan villages & Datsan!)
       if (isForestWall && treePool.length > 0) {
         const allowRightTrees = biome.waterSide !== 'right' && !seg.waterRight;
+        const allowLeftSide = !seg.cliffLeft;
+        const allowRightSide = allowRightTrees && !seg.cliffRight;
         const isClearing = Boolean(seg.isClearing);
         const isTaigaValley = biome.id === 'taiga' && u >= 0.35 && u < 0.65;
         const nearChance = isClearing ? 0 : (isTaigaValley ? 0.38 : 0.78);
@@ -1260,14 +1280,14 @@ export class Road {
 
         if (i % 2 === 0 && Math.random() < nearChance) {
           const specL = pickWeighted(treePool, treeWeight);
-          if (specL) {
+          if (specL && allowLeftSide) {
             seg.sprites.push({
               key: specL.key,
               offset: -(1.45 + Math.random() * 0.55),
               scale: (specL.scale ?? 1.1) * (0.92 + Math.random() * 0.28),
             });
           }
-          if (allowRightTrees && (biome.id === 'taiga' || Math.random() < 0.62)) {
+          if (allowRightSide && (biome.id === 'taiga' || Math.random() < 0.62)) {
             const specR = pickWeighted(treePool, treeWeight);
             if (specR) {
               seg.sprites.push({
@@ -1281,14 +1301,14 @@ export class Road {
 
         if (i % 2 === 1 && Math.random() < midChance) {
           const specL = pickWeighted(treePool, treeWeight);
-          if (specL) {
+          if (specL && allowLeftSide) {
             seg.sprites.push({
               key: specL.key,
               offset: -(2.2 + Math.random() * 1.1),
               scale: (specL.scale ?? 1.15) * (1.0 + Math.random() * 0.34),
             });
           }
-          if (allowRightTrees && (biome.id === 'taiga' || Math.random() < 0.52)) {
+          if (allowRightSide && (biome.id === 'taiga' || Math.random() < 0.52)) {
             const specR = pickWeighted(treePool, treeWeight);
             if (specR) {
               seg.sprites.push({
@@ -1300,7 +1320,7 @@ export class Road {
           }
         }
 
-        if (biome.id === 'taiga') {
+        if (biome.id === 'taiga' || biome.id === 'serpentine') {
           // Organic non-repeating Siberian forest clusters (zero alternating orange-green barcode!)
           const h1 = Math.abs(Math.sin((i + 1) * 12.9898) * 43758.5453) % 1;
           const h2 = Math.abs(Math.sin((i + 7) * 78.233) * 43758.5453) % 1;
@@ -1315,12 +1335,14 @@ export class Road {
           if (!isClearing) {
             // Inner wall: jittered 3..5 seg cadence & offset/scale variation
             if ((i + Math.floor(h1 * 3)) % 4 === 0) {
-              seg.sprites.push({
-                key: pickForest(h1),
-                offset: -(2.45 + h2 * 1.25),
-                scale: 1.30 + h3 * 0.42,
-              });
-              if (allowRightTrees) {
+              if (allowLeftSide) {
+                seg.sprites.push({
+                  key: pickForest(h1),
+                  offset: -(2.45 + h2 * 1.25),
+                  scale: 1.30 + h3 * 0.42,
+                });
+              }
+              if (allowRightSide) {
                 seg.sprites.push({
                   key: pickForest(h2),
                   offset: 2.45 + h3 * 1.25,
@@ -1330,12 +1352,14 @@ export class Road {
             }
             // Outer hillside wall: independent 4..6 seg cadence
             if ((i + Math.floor(h3 * 4)) % 5 === 2) {
-              seg.sprites.push({
-                key: pickForest((h2 + 0.17) % 1),
-                offset: -(4.70 + h1 * 1.90),
-                scale: 1.48 + h2 * 0.44,
-              });
-              if (allowRightTrees) {
+              if (allowLeftSide) {
+                seg.sprites.push({
+                  key: pickForest((h2 + 0.17) % 1),
+                  offset: -(4.70 + h1 * 1.90),
+                  scale: 1.48 + h2 * 0.44,
+                });
+              }
+              if (allowRightSide) {
                 seg.sprites.push({
                   key: pickForest((h3 + 0.31) % 1),
                   offset: 4.70 + h2 * 1.90,
@@ -1344,19 +1368,19 @@ export class Road {
               }
             }
           } else if (i % 5 === 0) {
-            seg.sprites.push({ key: pickForest(h1), offset: -(5.4 + h2 * 1.0), scale: 1.54 + h3 * 0.2 });
-            if (allowRightTrees) seg.sprites.push({ key: pickForest(h2), offset: 5.4 + h3 * 1.0, scale: 1.54 + h1 * 0.2 });
+            if (allowLeftSide) seg.sprites.push({ key: pickForest(h1), offset: -(5.4 + h2 * 1.0), scale: 1.54 + h3 * 0.2 });
+            if (allowRightSide) seg.sprites.push({ key: pickForest(h2), offset: 5.4 + h3 * 1.0, scale: 1.54 + h1 * 0.2 });
           }
         } else if (i % 3 === 0 && Math.random() < farChance) {
           const specL = pickWeighted(treePool, treeWeight);
-          if (specL) {
+          if (specL && allowLeftSide) {
             seg.sprites.push({
               key: specL.key,
               offset: -(3.5 + Math.random() * 1.5),
               scale: (specL.scale ?? 1.2) * (1.12 + Math.random() * 0.4),
             });
           }
-          if (allowRightTrees && (biome.id === 'taiga' || Math.random() < 0.4)) {
+          if (allowRightSide && (biome.id === 'taiga' || Math.random() < 0.4)) {
             const specR = pickWeighted(treePool, treeWeight);
             if (specR) {
               seg.sprites.push({

@@ -4579,8 +4579,8 @@ export function createSpriteAtlas() {
     loadPanorama(baikalSkyline, './assets/baikal_skyline_pixel.png');
     loadPanorama(olkhonSkyline, './assets/olkhon_skyline_pixel.png');
     loadSpriteInPlace(atlas.babr, './assets/babr_pixel.png', false);
-    loadSpriteInPlace(atlas.stilt_tree_1, './assets/stilt_tree_pixel.png', false, rebuildOlkhonWalls);
-    loadSpriteInPlace(atlas.stilt_tree_2, './assets/stilt_tree_pixel.png', true, rebuildOlkhonWalls);
+    loadSpriteInPlace(atlas.stilt_tree_1, './assets/stilt_tree_pixel.png', false, () => rebuildOlkhonWalls());
+    loadSpriteInPlace(atlas.stilt_tree_2, './assets/stilt_tree_pixel.png', true, () => rebuildOlkhonWalls());
     loadSpriteInPlace(atlas.facade_izba, './assets/facade_izba_pixel.png', false);
     loadSpriteInPlace(atlas.facade_terem, './assets/facade_terem_pixel.png', false);
     loadSpriteInPlace(atlas.facade_stalinka, './assets/facade_stalinka_pixel.png', false, (loadedTarget) => {
@@ -4770,35 +4770,64 @@ export function createSpriteAtlas() {
       const n01 = hash2(x0, y1), n11 = hash2(x1, y1);
       return (n00 * (1 - sx) + n10 * sx) * (1 - sy) + (n01 * (1 - sx) + n11 * sx) * sy;
     };
+    // Pixel-art rock facets: periodic Voronoi cells give low-poly stone plates with soft cracks
+    const cellsX = 4, cellsY = 3;
+    const cells = [];
+    for (let cy = 0; cy < cellsY; cy++) {
+      for (let cx = 0; cx < cellsX; cx++) {
+        const jx = hash2(cx * 3.1 + 1.7, cy * 5.3 + 2.2);
+        const jy = hash2(cx * 7.7 + 3.3, cy * 2.9 + 8.1);
+        const r = hash2(cx * 11.3 + 4.1, cy * 13.7 + 6.4);
+        cells.push({
+          x: (cx + 0.25 + jx * 0.5) / cellsX,
+          y: (cy + 0.25 + jy * 0.5) / cellsY,
+          lum: 0.39 + r * 0.23,
+        });
+      }
+    }
     for (let y = 0; y < H; y++) {
       const v = y / H;
       for (let x = 0; x < W; x++) {
         const u = x / W;
-        // Seamless diagonal rock strata + sharp angular fracture ridges + fine grain
-        const diag = (u * 2 + v * 1.15) % 1;
         const nBig = tileNoise(u, v, 6, 4);
-        const nMed = tileNoise(u, v, 14, 10);
-        const nFine = tileNoise(u, v, 32, 20);
-        const strata = Math.sin((diag + nBig * 0.22) * Math.PI * 6);
-        const facet = Math.abs(nMed - 0.5) * 2.0;
-        let lum = 0.50 + strata * 0.16 + (0.5 - facet) * 0.26 + (nFine - 0.5) * 0.14;
-        // Crevice cracks
-        if (facet < 0.08 && nFine > 0.35) lum -= 0.22;
-        // Light Bayer 4x4 ordered dithering for authentic 16-bit grain
-        const b = (BAYER_4[y & 3][x & 3] / 16 - 0.5) * 0.11;
-        lum += b;
+        const nFine = tileNoise(u, v, 24, 16);
+        let d1 = 1e9, d2 = 1e9, cellLum = 0.5;
+        for (let c = 0; c < cells.length; c++) {
+          const cell = cells[c];
+          let dx = Math.abs(u - cell.x); if (dx > 0.5) dx = 1 - dx;
+          let dy = Math.abs(v - cell.y); if (dy > 0.5) dy = 1 - dy;
+          const d = Math.hypot(dx * W, dy * H);
+          if (d < d1) { d2 = d1; d1 = d; cellLum = cell.lum; }
+          else if (d < d2) { d2 = d; }
+        }
+        // Flat stone facet tone + sparse dark seams between plates + subtle 16-bit grain
+        let lum = cellLum + (nBig - 0.5) * 0.07 + (nFine - 0.5) * 0.055;
+        if (d2 - d1 < 1.5 && nFine > 0.38) lum -= 0.14;
+        // Subtle Bayer 4x4 ordered dithering for authentic 16-bit pixel grain
+        lum += (BAYER_4[y & 3][x & 3] / 16 - 0.5) * 0.055;
         // Pick color tier from moss/top -> sunlit ochre/grey -> mid rock -> shadow crevice
         let col = palette.dark;
-        if (v < 0.14 + nBig * 0.08) col = lum > 0.52 ? palette.mossLit : palette.mossDark;
-        else if (lum > 0.64) col = palette.lit;
-        else if (lum > 0.48) col = palette.mid;
-        else if (lum > 0.34) col = palette.shade;
+        if (v < 0.14 + nBig * 0.08) col = lum > 0.5 ? palette.mossLit : palette.mossDark;
+        else if (lum > 0.58) col = palette.lit;
+        else if (lum > 0.46) col = palette.mid;
+        else if (lum > 0.37) col = palette.shade;
         const i = (y * W + x) * 4;
         d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0);
-    return { canvas, w: W, h: H, loaded: true };
+    // Pre-baked nearest-neighbor mip chain prevents distant cliff aliasing/moire in motion
+    const mips = [{ canvas, w: W, h: H }];
+    let mw = W, mh = H;
+    while (mw > 16 && mh > 10) {
+      mw = Math.max(16, mw >> 1);
+      mh = Math.max(10, mh >> 1);
+      const mc = makeCanvas(mw, mh);
+      mc.ctx.imageSmoothingEnabled = false;
+      mc.ctx.drawImage(canvas, 0, 0, mw, mh);
+      mips.push({ canvas: mc.canvas, w: mw, h: mh });
+    }
+    return { canvas, w: W, h: H, loaded: true, mips };
   };
   atlas.tex_cliff_baikal = bakeCliffTexture({
     lit: [158, 134, 108],

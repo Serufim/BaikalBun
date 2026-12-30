@@ -1280,7 +1280,7 @@ if (typeof window !== 'undefined' && window.location && window.location.search) 
     player.topSpeedKmh = 214;
     player.nearMissCount = 19;
     player.score = 48250;
-    player.visitedBiomes = ['irkutsk', 'taiga', 'baikal_coast', 'olkhon', 'baikal_ice'];
+    player.visitedBiomes = ['irkutsk', 'taiga', 'baikal_coast', 'olkhon', 'baikal_ice', 'retrowave', 'vaporwave'];
     gameState = 'FINISHED';
   }
 }

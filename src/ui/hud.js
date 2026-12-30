@@ -720,6 +720,8 @@ export class HUD {
       baikal_coast: 'БЙК',
       olkhon: 'ОЛХ',
       baikal_ice: 'ЛЁД',
+      retrowave: 'РЕТ',
+      vaporwave: 'ВАП',
     };
 
     route.forEach((id, idx) => {

@@ -2106,6 +2106,44 @@ export class Renderer {
     }
   }
 
+  _drawAffineTriangle(ctx, img, x0, y0, x1, y1, x2, y2, u0, v0, u1, v1, u2, v2) {
+    const du1 = u1 - u0, dv1 = v1 - v0;
+    const du2 = u2 - u0, dv2 = v2 - v0;
+    const det = du1 * dv2 - du2 * dv1;
+    if (Math.abs(det) < 1e-6) return;
+    const a = ((x1 - x0) * dv2 - (x2 - x0) * dv1) / det;
+    const c = ((x2 - x0) * du1 - (x1 - x0) * du2) / det;
+    const b = ((y1 - y0) * dv2 - (y2 - y0) * dv1) / det;
+    const d = ((y2 - y0) * du1 - (y1 - y0) * du2) / det;
+    const e = x0 - a * u0 - c * v0;
+    const f = y0 - b * u0 - d * v0;
+
+    const minU = Math.max(0, Math.floor(Math.min(u0, u1, u2)) - 1);
+    const maxU = Math.min(img.width, Math.ceil(Math.max(u0, u1, u2)) + 1);
+    const minV = Math.max(0, Math.floor(Math.min(v0, v1, v2)) - 1);
+    const maxV = Math.min(img.height, Math.ceil(Math.max(v0, v1, v2)) + 1);
+    if (maxU <= minU || maxV <= minV) return;
+
+    // Slightly expand clipped triangle so subpixel movement never reveals hairline seams
+    const cx = (x0 + x1 + x2) / 3, cy = (y0 + y1 + y2) / 3;
+    const ex = (px, py) => {
+      const dx = px - cx, dy = py - cy;
+      const len = Math.hypot(dx, dy) || 1;
+      return [px + (dx / len) * 0.55, py + (dy / len) * 0.55];
+    };
+    const p0 = ex(x0, y0), p1 = ex(x1, y1), p2 = ex(x2, y2);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(p0[0], p0[1]);
+    ctx.lineTo(p1[0], p1[1]);
+    ctx.lineTo(p2[0], p2[1]);
+    ctx.closePath();
+    ctx.clip();
+    ctx.transform(a, b, c, d, e, f);
+    ctx.drawImage(img, minU, minV, maxU - minU, maxV - minV, minU, minV, maxU - minU, maxV - minV);
+    ctx.restore();
+  }
+
   _drawCliffWall(ctx, seg, segBiome, side, h1Mult, h2Mult, clipY, fogAmount, fogColor) {
     const x1 = seg.p1.screen.x;
     const y1 = seg.p1.screen.yf !== undefined ? seg.p1.screen.yf : seg.p1.screen.y;
@@ -2167,11 +2205,24 @@ export class Renderer {
     // 2. Seamless 16-bit granite rock texture mapped along road-facing cliff slope (zero zebra stripes!)
     const cliffTex = this.atlas && (isBaikal ? this.atlas.tex_cliff_baikal : this.atlas.tex_cliff_pass);
     if (cliffTex && cliffTex.canvas && w1 > 5 && Math.abs(yb1 - ty1) > 4) {
-      const sliceCount = 12;
-      const u0 = ((seg.index % sliceCount) + sliceCount) % sliceCount / sliceCount;
-      const sx = Math.floor(u0 * cliffTex.w);
-      const sw = Math.max(2, Math.ceil(cliffTex.w / sliceCount));
-      // Draw 3 seamless angled sub-strips from shoulder base -> rock crest
+      const sliceCount = 24;
+      const idx = ((seg.index % sliceCount) + sliceCount) % sliceCount;
+      // Pick pre-baked mip level so distant cliffs are never over-sampled into moire/shimmer
+      const destSpanW = Math.max(2, Math.hypot(bx2 - bx1, yb2 - yb1));
+      const destSpanH = Math.max(2, Math.max(Math.abs(yb1 - ty1), Math.abs(yb2 - ty2)));
+      const mips = cliffTex.mips && cliffTex.mips.length ? cliffTex.mips : [{ canvas: cliffTex.canvas, w: cliffTex.w, h: cliffTex.h }];
+      let mipIdx = 0;
+      while (mipIdx < mips.length - 1) {
+        const m = mips[mipIdx];
+        const sliceW = m.w / sliceCount;
+        if (sliceW <= destSpanW * 1.35 && m.h <= destSpanH * 1.35) break;
+        mipIdx++;
+      }
+      const mip = mips[mipIdx];
+      const iw = mip.w;
+      const ih = mip.h;
+      const uNPx = (idx / sliceCount) * iw;
+      const uFPx = ((idx + 1) / sliceCount) * iw;
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(bx1, yb1);
@@ -2181,24 +2232,24 @@ export class Renderer {
       ctx.closePath();
       ctx.clip();
       ctx.imageSmoothingEnabled = false;
-      const rows = w1 > 18 ? 3 : 2;
-      for (let r = 0; r < rows; r++) {
-        const vA = r / rows;
-        const vB = (r + 1) / rows;
-        const xA = Math.min(lerp(bx1, tx1, vA), lerp(bx2, tx2, vA), lerp(bx1, tx1, vB), lerp(bx2, tx2, vB)) - 1.5;
-        const xB = Math.max(lerp(bx1, tx1, vA), lerp(bx2, tx2, vA), lerp(bx1, tx1, vB), lerp(bx2, tx2, vB)) + 1.5;
-        const yA = Math.min(lerp(yb1, ty1, vA), lerp(yb2, ty2, vA), lerp(yb1, ty1, vB), lerp(yb2, ty2, vB)) - 1;
-        const yB = Math.max(lerp(yb1, ty1, vA), lerp(yb2, ty2, vA), lerp(yb1, ty1, vB), lerp(yb2, ty2, vB)) + 1;
-        const sy = Math.floor((1 - vB) * cliffTex.h);
-        const sh = Math.max(2, Math.ceil((vB - vA) * cliffTex.h));
-        if (xB > xA && yB > yA) {
-          ctx.drawImage(cliffTex.canvas, sx, sy, sw, sh, xA, yA, xB - xA, yB - yA);
-        }
-      }
+      // Fill base rock color under the textured triangles to hide anti-aliased clip seams
+      ctx.fillStyle = rockCol;
+      ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
+      // Continuous texture slice along the road (near edge -> far edge), mapped with affine triangles
+      this._drawAffineTriangle(
+        ctx, mip.canvas,
+        bx1, yb1, bx2, yb2, tx2, ty2,
+        uNPx, ih, uFPx, ih, uFPx, 0
+      );
+      this._drawAffineTriangle(
+        ctx, mip.canvas,
+        bx1, yb1, tx2, ty2, tx1, ty1,
+        uNPx, ih, uFPx, 0, uNPx, 0
+      );
       if (f > 0.05) {
         ctx.globalAlpha = clamp(f * 0.85, 0, 0.85);
         ctx.fillStyle = fogColor;
-        ctx.fill();
+        ctx.fillRect(0, 0, INTERNAL_WIDTH, INTERNAL_HEIGHT);
       }
       ctx.restore();
     } else {
@@ -3872,7 +3923,7 @@ export class Renderer {
     // Solid road-facing booth wall
     this._drawQuad(ctx, sN0.x, sN0.y, sF0.x, sF0.y, sF1.x, sF1.y, sN1.x, sN1.y, wallCol);
     if (tex && Math.abs(sF0.x - sN0.x) > 4 && Math.abs(sN0.y - sN1.y) > 6) {
-      this._drawPerspectiveWall(ctx, tex, sN0.x, sN0.y, sF0.x, sF0.y, sN1.y, sF1.y, 0, 1);
+      this._drawPerspectiveQuadTexture(ctx, tex, sN0.x, sN0.y, sF0.x, sF0.y, sF1.y, sN1.y, 0, 1, 0, 1, fogColor, fogAmount, 16, sN0.sc, sF0.sc);
     }
 
     // End-wall facing the player
@@ -3990,7 +4041,7 @@ export class Renderer {
     const tex = this.atlas && this.atlas.facade_ice_izba && this.atlas.facade_ice_izba.canvas ? this.atlas.facade_ice_izba : null;
     this._drawQuad(ctx, sN0.x, sN0.y, sF0.x, sF0.y, sF1.x, sF1.y, sN1.x, sN1.y, iceLit);
     if (tex && Math.abs(sF0.x - sN0.x) > 4 && Math.abs(sN0.y - sN1.y) > 6) {
-      this._drawPerspectiveWall(ctx, tex, sN0.x, sN0.y, sF0.x, sF0.y, sN1.y, sF1.y, 0, 1);
+      this._drawPerspectiveQuadTexture(ctx, tex, sN0.x, sN0.y, sF0.x, sF0.y, sF1.y, sN1.y, 0, 1, 0, 1, fogColor, fogAmount, 24, sN0.sc, sF0.sc);
     }
     if (drawFront) {
       const o0 = pt(oLat, 0, 0), o1 = pt(oLat, 0, H);
